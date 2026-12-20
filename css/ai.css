@@ -78,6 +78,11 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  scrollbar-width: none; /* Firefox: sakrij traku, a skrolanje radi */
+}
+
+#ai-messages::-webkit-scrollbar {
+  display: none; /* Chrome, Edge, Safari */
 }
 
 .ai-msg {
