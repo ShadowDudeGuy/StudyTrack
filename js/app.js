@@ -490,11 +490,16 @@ $("tab-login").addEventListener("click", () => setAuthTab(true));
 $("tab-register").addEventListener("click", () => setAuthTab(false));
 
 $("login-form").addEventListener("submit", async (e) => {
-  e.preventDefault(); // zaustavi da forma osvježi stranicu, što bi inače uradila
-  const r = await loginUser($("login-username").value, $("login-password").value);
-  if (!r.ok) return showError(r.error); // return prekida funkciju ako ima greške
+  e.preventDefault();
+  const r = await loginUser(
+    $("login-username").value,
+    $("login-email").value,
+    $("login-password").value
+  );
+  if (!r.ok) return showError(r.error);
   await showApp();
 });
+
 
 $("register-form").addEventListener("submit", async (e) => {
   e.preventDefault();

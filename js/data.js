@@ -48,9 +48,30 @@ function mapAuthUser(user) {
   };
 }
 
-function usernameToEmail(username) {
-  const clean = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
-  return `${clean}@studytrack.app`;
+async function registerUser(username, email, password) {
+  username = username.trim();
+  email = email.trim();
+  const { data, error } = await sbClient.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { username },
+      emailRedirectTo: window.location.origin,
+    },
+  });
+  if (error) return { ok: false, error: error.message };
+
+  // Ako je uključena potvrda emaila, session je null dok korisnik ne klikne link u emailu
+  if (!data.session) {
+    return {
+      ok: false,
+      error: "Provjeri svoj email i klikni na link za potvrdu računa prije prijave.",
+    };
+  }
+
+  currentUser = mapAuthUser(data.user);
+  sessionId = currentUser ? currentUser.id : null;
+  return { ok: true };
 }
 
 async function registerUser(username, email, password) {
@@ -67,17 +88,29 @@ async function registerUser(username, email, password) {
   return { ok: true };
 }
 
-async function loginUser(username, password) {
-  const authEmail = username.includes("@") ? username.trim() : usernameToEmail(username);
+async function loginUser(username, email, password) {
   const { data, error } = await sbClient.auth.signInWithPassword({
-    email: authEmail,
+    email: email.trim(),
     password,
   });
-  if (error) return { ok: false, error: "Pogrešno korisničko ime ili lozinka." };
+  if (error) {
+    if (error.message.toLowerCase().includes("email not confirmed")) {
+      return { ok: false, error: "Email još nije potvrđen. Provjeri inbox." };
+    }
+    return { ok: false, error: "Pogrešni podaci za prijavu." };
+  }
+
+  const savedUsername = data.user?.user_metadata?.username || "";
+  if (savedUsername && !sameName(savedUsername, username)) {
+    await sbClient.auth.signOut();
+    return { ok: false, error: "Korisničko ime se ne podudara sa ovim emailom." };
+  }
+
   currentUser = mapAuthUser(data.user);
   sessionId = currentUser ? currentUser.id : null;
   return { ok: true };
 }
+
 
 
 async function initAuth() {
@@ -110,7 +143,6 @@ async function updateProfile(username, email) {
 }
 
 async function changePassword(oldPassword, newPassword) {
-  // provjera stare lozinke ponovnom prijavom
   const check = await sbClient.auth.signInWithPassword({
     email: currentUser.email,
     password: oldPassword,
