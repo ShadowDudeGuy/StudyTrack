@@ -1,10 +1,6 @@
 // extra.js = svijetla tema i obavijesti o rokovima
 
 // ---------- tema ----------
-const themeOverlay = document.createElement("div");
-themeOverlay.id = "theme-overlay";
-document.body.append(themeOverlay);
-
 function applyTheme(light) {
   document.documentElement.classList.toggle("light", light);
   localStorage.setItem("theme", light ? "light" : "dark");

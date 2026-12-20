@@ -15,11 +15,11 @@ button,
 }
 
 .card:hover {
-  border-color: #484f58;
+  border-color: var(--border-strong);
 }
 
 :focus-visible {
-  outline: 2px solid #1f6feb;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -37,16 +37,16 @@ button,
 }
 
 .toast {
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-left: 3px solid #2ea043;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--success-hover);
   border-radius: 6px;
   padding: 8px 14px;
   animation: fadeIn 0.2s ease;
 }
 
 .toast-error {
-  border-left-color: #f85149;
+  border-left-color: var(--danger);
 }
 
 /* prazna stanja i učitavanje */
@@ -58,9 +58,9 @@ button,
 
 /* prozorčić za uređivanje */
 #edit-dialog {
-  background: #0d1117;
-  color: #e6edf3;
-  border: 1px solid #30363d;
+  background: var(--bg-subtle);
+  color: var(--fg);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 20px;
   width: min(420px, calc(100vw - 32px));
@@ -88,51 +88,32 @@ button,
 }
 
 .dialog-actions button {
-  background: #151b23;
-  border: 1px solid #30363d;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
   border-radius: 6px;
-  color: #e6edf3;
+  color: var(--fg);
   padding: 6px 16px;
 }
 
 #edit-save {
-  background: #238636;
-  border-color: #2ea043;
+  background: var(--success);
+  border-color: var(--success-hover);
   color: #fff;
 }
 
 /* dugmad u gornjoj traci */
 .top-btn {
   background: none;
-  border: 1px solid #30363d;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  color: #8b949e;
+  color: var(--muted);
   padding: 4px 10px;
   font-size: 12px;
 }
 
 .top-btn:hover {
-  color: #e6edf3;
-  background: #151b23;
-}
-
-/* svijetla tema: providni sloj preko cijele stranice obrne boje.
-   preko backdrop-filter, a ne filter na body, da fixed elementi (AI panel, toast) ostanu na mjestu */
-#theme-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  pointer-events: none;
-  backdrop-filter: invert(1) hue-rotate(180deg);
-}
-
-html.light #theme-overlay {
-  display: block;
-}
-
-html.light #edit-dialog {
-  filter: invert(1) hue-rotate(180deg); /* dialog je u posebnom sloju, pa ga obrćemo zasebno */
+  color: var(--fg);
+  background: var(--bg-hover);
 }
 
 /* mobitel */

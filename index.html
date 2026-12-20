@@ -69,7 +69,7 @@
           <button class="nav-item" data-view="tasks">Zadaci</button>
           <button class="nav-item" data-view="habits">Navike</button>
           <button class="nav-item" data-view="stats">Statistika</button>
-          <button class="nav-item" data-view="assistant" disabled>AI asistent <span class="badge">uskoro</span></button> <!-- disabled = isključeno, za AI kasnije -->
+          <button class="nav-item" id="nav-assistant">AI asistent</button>
           <button class="nav-item" data-view="settings">Postavke</button>
         </nav>
 
@@ -91,7 +91,7 @@
           <h2 id="greeting">Dobar dan!</h2>
 
           <div id="ai-box"> <!-- mjesto za AI, isključeno dok ga ne napravimo -->
-            <input type="text" id="ai-input" placeholder="Pitaj AI asistenta (uskoro)..." disabled>
+            <input type="text" id="ai-input" placeholder="Pitaj AI asistenta o rokovima i rasporedu..." readonly>
           </div>
 
           <div id="summary-cards"> <!-- 4 kartice s brojevima -->
@@ -262,8 +262,6 @@
   </div>
 
   <!-- JavaScript, redoslijed je bitan: data.js prvo jer ga app.js koristi -->
-  <!-- sql.js = SQLite u pregledniku preko WebAssembly-ja -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
   <script src="js/data.js"></script>
   <script src="js/app.js"></script>
   <script src="js/ai.js"></script>

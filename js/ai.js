@@ -10,7 +10,7 @@ let aiBusy = false;
 // panel i dugme ubacujemo u app-view, pa se sakriju same kad se odjaviš
 (document.getElementById("app-view") || document.body).insertAdjacentHTML("beforeend", `
   <button id="ai-fab" aria-label="AI asistent">AI<span id="ai-badge" hidden></span></button>
-  <section id="ai-panel" hidden>
+  <section id="ai-panel" role="dialog" aria-label="AI asistent" hidden>
     <header id="ai-head">
       <strong>AI asistent</strong>
       <button id="ai-close" type="button" aria-label="Zatvori">×</button>
@@ -222,18 +222,12 @@ document.querySelectorAll("#ai-quick button").forEach((btn) => {
   btn.addEventListener("click", () => aiSend(btn.textContent));
 });
 
-// uključi dugme u meniju i polje na početnoj, koji su do sad bili isključeni
-const aiNav = document.querySelector('.nav-item[data-view="assistant"]');
-if (aiNav) {
-  aiNav.disabled = false;
-  aiNav.removeAttribute("data-view"); // bez ovoga bi ga app.js tretirao kao običan ekran
-  aiNav.textContent = "AI asistent";
-  aiNav.addEventListener("click", aiOpen);
-}
+// dugme u meniju otvara AI panel
+const aiNav = document.getElementById("nav-assistant");
+if (aiNav) aiNav.addEventListener("click", aiOpen);
 
 const aiDash = document.getElementById("ai-input");
 if (aiDash) {
-  aiDash.disabled = false;
   aiDash.readOnly = true;
   aiDash.placeholder = "Pitaj AI asistenta o rokovima i rasporedu...";
   aiDash.addEventListener("focus", () => {

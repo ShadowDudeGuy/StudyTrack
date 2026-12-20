@@ -73,6 +73,7 @@ function toast(msg, type) {
   if (!box) {
     box = document.createElement("div");
     box.id = "toasts";
+    box.setAttribute("aria-live", "polite"); // čitači ekrana najave poruku
     document.body.append(box);
   }
   const el = document.createElement("div");
@@ -301,11 +302,18 @@ function renderTasks(allTasks = cachedTasks) {
           makeButton(task.done ? "Vrati" : "Završi", () => handleToggleTask(task.id)),
           makeButton("Uredi", () => openEdit(task)),
           makeButton("Obriši", async () => {
+            const backup = cachedTasks;
             cachedTasks = cachedTasks.filter((t) => t.id !== task.id); // odmah skloni s ekrana
-            toast("Zadatak obrisan");
             drawTasksUI();
-            await deleteTask(task.id);
-            await update();
+            try {
+              await deleteTask(task.id);
+              toast("Zadatak obrisan");
+              await update();
+            } catch (err) {
+              cachedTasks = backup; // server nije obrisao, vrati zadatak
+              drawTasksUI();
+              toast("Greška pri brisanju. Pokušaj ponovo.", "error");
+            }
           }),
         ],
         task.done
@@ -316,16 +324,20 @@ function renderTasks(allTasks = cachedTasks) {
     });
 }
 
+function redrawHabits() { // navike su u localStorage pa nema čekanja, crtamo sve što ih prikazuje
+  renderDashboard();
+  renderHabits();
+  renderStats();
+  renderRight();
+}
+
 function habitItem(habit, withWeek) { // withWeek = true na stranici navika (s kvadratićima), false na početnoj
   const today = todayStr();
   const doneToday = habit.dates.includes(today);
   const buttons = [
     makeButton(doneToday ? "Poništi" : "Danas", () => {
       toggleHabitDate(habit.id, today);
-      renderDashboard();
-      renderHabits();
-      renderStats();
-      renderRight();
+      redrawHabits();
     }),
   ];
   if (withWeek) {
@@ -334,10 +346,7 @@ function habitItem(habit, withWeek) { // withWeek = true na stranici navika (s k
         if (!confirm("Obrisati naviku?")) return;
         deleteHabit(habit.id);
         toast("Navika obrisana");
-        renderDashboard();
-        renderHabits();
-        renderStats();
-        renderRight();
+        redrawHabits();
       })
     );
   }
@@ -352,13 +361,11 @@ function habitItem(habit, withWeek) { // withWeek = true na stranici navika (s k
       const ds = formatDate(d);
       const dot = makeButton("", () => {
         toggleHabitDate(habit.id, ds);
-        renderDashboard();
-        renderHabits();
-        renderStats();
-        renderRight();
+        redrawHabits();
       }, "dot");
       if (habit.dates.includes(ds)) dot.classList.add("on");
       dot.title = ds;
+      dot.setAttribute("aria-label", habit.name + ", " + ds);
       week.append(dot);
     }
     li.insertBefore(week, li.querySelector(".item-actions")); // kvadratići idu prije dugmadi
@@ -455,13 +462,17 @@ function openEdit(task) {
 $("edit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const picked = $("edit-subject").selectedOptions[0];
-  await updateTask(
-    editingTask.id,
-    $("edit-title").value.trim(),
-    picked ? picked.text : taskSubject(editingTask), // ako nema predmeta, ostaje stari
-    $("edit-deadline").value,
-    $("edit-priority").value
-  );
+  try {
+    await updateTask(
+      editingTask.id,
+      $("edit-title").value.trim(),
+      picked ? picked.text : taskSubject(editingTask), // ako nema predmeta, ostaje stari
+      $("edit-deadline").value,
+      $("edit-priority").value
+    );
+  } catch (err) {
+    return toast("Greška pri izmjeni. Pokušaj ponovo.", "error"); // dialog ostaje otvoren da se unos ne izgubi
+  }
   $("edit-dialog").close();
   toast("Zadatak izmijenjen");
   await update();
@@ -535,12 +546,16 @@ $("subject-form").addEventListener("submit", async (e) => {
 
 $("task-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  await addTask(
-    $("task-title").value.trim(),
-    Number($("task-subject").value), // iz polja dolazi tekst, pa ga pretvaramo u broj
-    $("task-deadline").value,
-    $("task-priority").value
-  );
+  try {
+    await addTask(
+      $("task-title").value.trim(),
+      Number($("task-subject").value), // iz polja dolazi tekst, pa ga pretvaramo u broj
+      $("task-deadline").value,
+      $("task-priority").value
+    );
+  } catch (err) {
+    return toast("Greška pri dodavanju. Pokušaj ponovo.", "error"); // forma ostaje popunjena
+  }
   e.target.reset();
   toast("Zadatak dodan");
   await update();
@@ -548,7 +563,9 @@ $("task-form").addEventListener("submit", async (e) => {
 
 $("habit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  addHabit($("habit-name").value.trim());
+  const name = $("habit-name").value.trim();
+  if (!name) return; // required dozvoljava razmake, pa provjeravamo i ovdje
+  addHabit(name);
   e.target.reset();
   toast("Navika dodana");
   await update();

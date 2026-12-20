@@ -1,18 +1,6 @@
 // data.js = sve što ima veze s podacima
 // app.js zove ove funkcije, a ne dira liste direktno
 
-// ---------- SQLite baza ----------
-
-let db = null; // ovdje čuvamo otvorenu SQLite bazu, da je ne otvaramo više puta
-const DB_KEY = "studytrack-db"; // naziv pod kojim čuvamo cijelu SQLite bazu u localStorage
-
-// početni zadaci koje ubacujemo samo prvi put kad nema sačuvane baze
-const SEED_TASKS = [
-  { title: "Ponoviti SQL osnove", priority: "high" },
-  { title: "Uraditi zadaću iz matematike", priority: "medium" },
-  { title: "Pročitati poglavlje iz knjige", priority: "low" }
-];
-
 // ---------- Supabase konfiguracija ----------
 
 const SUPABASE_URL = "https://ohasljiwcbdxgamcvxkk." + "supabase.co";
@@ -45,71 +33,6 @@ async function deleteTasksWhere(filter) {
   });
 
   if (!res.ok) throw new Error("Greška pri brisanju zadataka: " + res.status);
-}
-
-// pretvara bazu iz memorije u niz bajtova i sprema je u localStorage da preživi osvježavanje stranice
-function saveDatabase() {
-  if (!db) return;
-  const data = db.export(); // izvozi cijelu SQLite bazu kao Uint8Array (niz brojeva/bajtova)
-  localStorage.setItem(DB_KEY, JSON.stringify(Array.from(data))); // pretvara u običan niz pa u tekst za localStorage
-}
-
-// učitava sql.js, otvara sačuvanu ili novu bazu i priprema tabelu tasks (samo jednom)
-async function openDatabase() {
-  if (db) return db; // ako je baza već otvorena, samo je vrati
-
-  const SQL = await initSqlJs({
-    // locateFile govori sql.js biblioteci odakle da preuzme .wasm fajl s CDN-a
-    locateFile: (file) => "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/" + file
-  });
-
-  const saved = localStorage.getItem(DB_KEY); // provjeravamo ima li već sačuvane baze u pregledniku
-
-  if (saved) {
-    const bytes = new Uint8Array(JSON.parse(saved)); // vraća tekst iz localStorage-a nazad u bajtove
-    db = new SQL.Database(bytes); // otvara postojeću bazu sa svim ranije sačuvanim podacima
-  } else {
-    db = new SQL.Database(); // pravi novu praznu bazu u memoriji preglednika
-
-    // pravimo tabelu tasks sa svim poljima koja StudyTrack koristi
-    db.run(`
-      CREATE TABLE tasks (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        userId INTEGER,
-        title TEXT NOT NULL,
-        subjectId INTEGER,
-        deadline TEXT,
-        priority TEXT DEFAULT 'medium',
-        done INTEGER DEFAULT 0
-      );
-    `);
-
-    // ubacujemo 3 početna zadatka samo kod prvog kreiranja baze
-    for (const task of SEED_TASKS) {
-      db.run("INSERT INTO tasks (title, priority) VALUES (?, ?)", [task.title, task.priority]);
-    }
-
-    saveDatabase(); // odmah spremamo novu bazu u localStorage
-  }
-
-  return db;
-}
-
-// izvršava jedan SQL upit sa ? parametrima, vraća redove kao niz objekata i sprema bazu
-async function runSQL(sql, params = []) {
-  await openDatabase(); // osigurava da je baza otvorena prije upita
-
-  const stmt = db.prepare(sql); // priprema SQL upit
-  stmt.bind(params); // ubacuje vrijednosti umjesto ? upitnika (štiti od SQL injectiona)
-
-  const rows = [];
-  while (stmt.step()) {
-    rows.push(stmt.getAsObject()); // svaki red pretvara u JS objekat, npr. { id: 1, title: "...", ... }
-  }
-  stmt.free(); // oslobađa memoriju pripremljenog upita
-
-  saveDatabase(); // spremamo svaku promjenu u localStorage
-  return rows;
 }
 
 // ---------- localStorage za ostale podatke ----------

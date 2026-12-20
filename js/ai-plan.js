@@ -37,7 +37,7 @@ async function aiAskPlan() {
     .map((p) => p.text)
     .join("");
   try {
-    return cleanProposal(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```\$/g, "").trim())); // skida ``` ako ga AI doda
+    return cleanProposal(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim())); // skida ``` ako ga AI doda
   } catch (err) {
     throw new Error("badplan");
   }
