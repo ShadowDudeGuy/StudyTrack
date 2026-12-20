@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/extra.css">
   <link rel="stylesheet" href="css/features.css">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.json" /> and <script src="https://jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
@@ -27,7 +28,7 @@
 
       <form id="login-form"> <!-- form = obrazac, šalje upisane podatke kad klikneš submit -->
         <label for="login-username">Korisničko ime</label> <!-- label je natpis uz polje, for ga veže za id polja -->
-        <input type="text" id="login-username" required> <!-- required = ne može prazno -->
+        <input type="email" id="login-username" placeholder="Email" required /> <!-- required = ne može prazno -->
         <label for="login-password">Lozinka</label>
         <input type="password" id="login-password" required>
         <button type="submit" id="login-btn">Prijavi se</button>
@@ -399,6 +400,7 @@
   <script src="js/ai.js"></script>
   <script src="js/ai-plan.js"></script>
   <script src="js/extra.js"></script>
+  <script src="js/push.js"></script>
   <script src="js/features.js"></script>
 </body>
 </html>

@@ -163,8 +163,10 @@ function showView(name) { // pokaže jedan ekran a sakrije ostale
   $("sidebar").classList.remove("open"); // zatvori meni na mobitelu
   if (name === "settings") { // u postavkama upiši trenutne podatke u polja
     const user = getCurrentUser();
-    $("settings-username").value = user.username;
-    $("settings-email").value = user.email;
+    if (user) {
+      $("settings-username").value = user.username;
+      $("settings-email").value = user.email;
+    }
   }
 }
 
@@ -202,8 +204,9 @@ function drawTasksUI() {
 
 function renderUser() {
   const user = getCurrentUser();
+  if (!user) return;
   $("user-name").textContent = user.username;
-  $("user-avatar").textContent = user.username.charAt(0);
+  $("user-avatar").textContent = user.username.charAt(0).toUpperCase();
   const h = new Date().getHours();
   const hello = h < 12 ? "Dobro jutro" : h < 18 ? "Dobar dan" : "Dobro veče"; // dva "? :" jedan u drugom: prije 12 jutro, prije 18 dan, inače veče
   $("greeting").textContent = hello + ", " + user.username + "!";
@@ -488,14 +491,14 @@ $("tab-register").addEventListener("click", () => setAuthTab(false));
 
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault(); // zaustavi da forma osvježi stranicu, što bi inače uradila
-  const r = loginUser($("login-username").value, $("login-password").value);
+  const r = await loginUser($("login-username").value, $("login-password").value);
   if (!r.ok) return showError(r.error); // return prekida funkciju ako ima greške
   await showApp();
 });
 
 $("register-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const r = registerUser(
+  const r = await registerUser(
     $("register-username").value,
     $("register-email").value,
     $("register-password").value
@@ -504,8 +507,9 @@ $("register-form").addEventListener("submit", async (e) => {
   await showApp();
 });
 
-$("logout-btn").addEventListener("click", () => {
-  logoutUser();
+$("logout-btn").addEventListener("click", async () => {
+  await logoutUser();
+  cachedTasks = [];
   showAuth();
 });
 
@@ -574,15 +578,15 @@ $("habit-form").addEventListener("submit", async (e) => {
 
 $("profile-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const r = updateProfile($("settings-username").value, $("settings-email").value);
+  const r = await updateProfile($("settings-username").value, $("settings-email").value);
   if (!r.ok) return toast(r.error, "error");
   await update();
   toast("Spremljeno");
 });
 
-$("password-form").addEventListener("submit", (e) => {
+$("password-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const r = changePassword($("old-password").value, $("new-password").value);
+  const r = await changePassword($("old-password").value, $("new-password").value);
   if (!r.ok) return toast(r.error, "error");
   e.target.reset();
   toast("Lozinka je promijenjena");
@@ -591,6 +595,7 @@ $("password-form").addEventListener("submit", (e) => {
 $("delete-account-btn").addEventListener("click", async () => {
   if (!confirm("Sigurno želiš obrisati račun? Ovo se ne može vratiti.")) return;
   await deleteAccount();
+  cachedTasks = [];
   showAuth();
 });
 
@@ -601,8 +606,11 @@ window.addEventListener("unhandledrejection", (e) => {
 
 // ---------- pokretanje ----------
 // ako je neko već ulogovan odmah otvori aplikaciju, inače prijava
-if (getCurrentUser()) {
-  showApp();
-} else {
-  showAuth();
-}
+(async () => {
+  const user = await initAuth();
+  if (user) {
+    await showApp();
+  } else {
+    showAuth();
+  }
+})();

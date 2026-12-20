@@ -3,130 +3,127 @@
 
 // ---------- Supabase konfiguracija ----------
 
-const SUPABASE_URL = "https://ohasljiwcbdxgamcvxkk." + "supabase.co";
+const SUPABASE_URL = "https://ohasljiwcbdxgamcvxkk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_c3J7CS8JmOo4A2jmMGg6wQ_LtngWLIl";
 
-// šalje upit na Supabase REST API (tvoj server u oblaku)
-async function fetchFromSupabase(table, query = "select=*") {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-    },
-  });
+const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-  if (!res.ok) {
-    throw new Error("Greška pri dohvaćanju podataka sa Supabase-a: " + res.status);
-  }
+// ---------- localStorage za navike i predmete ----------
 
-  return await res.json(); // vraća niz redova iz tabele na serveru
-}
-
-// briše zadatke koji odgovaraju filteru, npr. "owner=eq.123"
-async function deleteTasksWhere(filter) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks?${filter}`, {
-    method: "DELETE",
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-    },
-  });
-
-  if (!res.ok) throw new Error("Greška pri brisanju zadataka: " + res.status);
-}
-
-// ---------- localStorage za ostale podatke ----------
-
-// localStorage = mala memorija u pregledniku, čuva samo tekst.
-// JSON.parse pretvara taj tekst nazad u listu, a "|| []" daje praznu listu ako ništa nije sačuvano
 function load(key) {
   return JSON.parse(localStorage.getItem(key)) || [];
 }
 
-let users = load("users");
 let subjects = load("subjects");
 let habits = load("habits");
 
-let sessionId = JSON.parse(localStorage.getItem("session")); // id ulogovanog korisnika, ili null
+let currentUser = null; // objekat trenutnog Supabase korisnika
+let sessionId = null;   // UUID ulogovanog korisnika, ili null
 
-function saveData() { // zove se poslije svake promjene. stringify pretvara listu u tekst
-  localStorage.setItem("users", JSON.stringify(users));
+function saveData() {
   localStorage.setItem("subjects", JSON.stringify(subjects));
   localStorage.setItem("habits", JSON.stringify(habits));
-  localStorage.setItem("session", JSON.stringify(sessionId));
 }
 
 function newId() {
-  return Date.now() * 1000 + Math.floor(Math.random() * 1000); // vrijeme + nasumičan broj, da dva id-a nikad ne budu ista
+  return Date.now() * 1000 + Math.floor(Math.random() * 1000);
 }
 
 function mine(list) {
-  return list.filter((item) => item.userId === sessionId); // filter = zadrži samo one za koje je uslov tačan. zato svaki korisnik vidi samo svoje
+  return list.filter((item) => item.userId === sessionId);
 }
 
 function sameName(a, b) {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-// ---------- računi ----------
+// ---------- računi (Supabase Auth) ----------
+
+function mapAuthUser(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    username: user.user_metadata?.username || user.email.split("@")[0],
+  };
+}
+
+async function initAuth() {
+  const { data: { session } } = await sbClient.auth.getSession();
+  currentUser = mapAuthUser(session?.user || null);
+  sessionId = currentUser ? currentUser.id : null;
+  return currentUser;
+}
 
 function getCurrentUser() {
-  return users.find((u) => u.id === sessionId) || null; // find = nađi prvog koji ispunjava uslov
+  return currentUser;
 }
 
-// funkcije za račune vraćaju { ok: true } ili { ok: false, error: "..." }, da app.js zna je li uspjelo
-function registerUser(username, email, password) {
+async function registerUser(username, email, password) {
   username = username.trim();
   email = email.trim();
-  if (users.some((u) => sameName(u.username, username))) { // some = da li iko ima isto ime
-    return { ok: false, error: "Korisničko ime je zauzeto." };
-  }
-  const user = { id: newId(), username, email, password };
-  users.push(user);
-  sessionId = user.id;
-  saveData();
+  const { data, error } = await sbClient.auth.signUp({
+    email,
+    password,
+    options: { data: { username } },
+  });
+  if (error) return { ok: false, error: error.message };
+  currentUser = mapAuthUser(data.user);
+  sessionId = currentUser ? currentUser.id : null;
   return { ok: true };
 }
 
-function loginUser(username, password) {
-  const user = users.find((u) => sameName(u.username, username) && u.password === password);
-  if (!user) return { ok: false, error: "Pogrešno korisničko ime ili lozinka." };
-  sessionId = user.id;
-  saveData();
+async function loginUser(email, password) {
+  const { data, error } = await sbClient.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) return { ok: false, error: "Pogrešan email ili lozinka." };
+  currentUser = mapAuthUser(data.user);
+  sessionId = currentUser ? currentUser.id : null;
   return { ok: true };
 }
 
-function logoutUser() {
+async function logoutUser() {
+  await sbClient.auth.signOut();
+  currentUser = null;
   sessionId = null;
-  saveData();
 }
 
-function updateProfile(username, email) {
+async function updateProfile(username, email) {
   username = username.trim();
-  if (users.some((u) => u.id !== sessionId && sameName(u.username, username))) { // zauzeto samo ako ga ima neko DRUGI
-    return { ok: false, error: "Korisničko ime je zauzeto." };
-  }
-  const user = getCurrentUser();
-  user.username = username;
-  user.email = email.trim();
-  saveData();
+  email = email.trim();
+  const updates = { data: { username } };
+  if (email && email !== currentUser.email) updates.email = email;
+
+  const { data, error } = await sbClient.auth.updateUser(updates);
+  if (error) return { ok: false, error: error.message };
+  currentUser = mapAuthUser(data.user);
   return { ok: true };
 }
 
-function changePassword(oldPassword, newPassword) {
-  const user = getCurrentUser();
-  if (user.password !== oldPassword) return { ok: false, error: "Stara lozinka nije tačna." };
-  user.password = newPassword;
-  saveData();
+async function changePassword(oldPassword, newPassword) {
+  // provjera stare lozinke ponovnom prijavom
+  const check = await sbClient.auth.signInWithPassword({
+    email: currentUser.email,
+    password: oldPassword,
+  });
+  if (check.error) return { ok: false, error: "Stara lozinka nije tačna." };
+
+  const { error } = await sbClient.auth.updateUser({ password: newPassword });
+  if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
 
-async function deleteAccount() { // prvo brišemo zadatke sa servera (treba nam sessionId), pa sve ostalo njegovo
-  await deleteTasksWhere("owner=eq." + sessionId);
-  users = users.filter((u) => u.id !== sessionId);
+async function deleteAccount() {
+  if (!sessionId) return;
+  await sbClient.from("tasks").delete().eq("owner", sessionId);
+  await sbClient.from("reminders").delete().eq("user_id", sessionId);
+  await sbClient.from("push_subscriptions").delete().eq("user_id", sessionId);
   subjects = subjects.filter((s) => s.userId !== sessionId);
   habits = habits.filter((h) => h.userId !== sessionId);
-  logoutUser();
+  saveData();
+  await logoutUser();
 }
 
 // ---------- predmeti ----------
@@ -137,15 +134,15 @@ function getSubjects() {
 
 function addSubject(name) {
   name = name.trim();
-  if (!name || getSubjects().some((s) => sameName(s.name, name))) return; // prazno ili već postoji = ne radi ništa
+  if (!name || getSubjects().some((s) => sameName(s.name, name))) return;
   subjects.push({ id: newId(), userId: sessionId, name });
   saveData();
 }
 
 async function deleteSubject(id) {
   const sub = subjects.find((s) => s.id === id);
-  if (sub) { // zadaci čuvaju naziv predmeta, pa brišemo po nazivu. encodeURIComponent pravi naziv sigurnim za adresu
-    await deleteTasksWhere("owner=eq." + sessionId + "&subject=eq." + encodeURIComponent(sub.name));
+  if (sub && sessionId) {
+    await sbClient.from("tasks").delete().eq("owner", sessionId).eq("subject", sub.name);
   }
   subjects = subjects.filter((s) => s.id !== id);
   saveData();
@@ -155,73 +152,88 @@ async function deleteSubject(id) {
 
 async function getTasks() {
   if (!sessionId) return [];
-  // dohvaća samo zadatke ulogovanog korisnika (owner = njegov id)
-  return await fetchFromSupabase("tasks", `select=*&owner=eq.${sessionId}&order=id.asc`);
+  const { data, error } = await sbClient
+    .from("tasks")
+    .select("*")
+    .eq("owner", sessionId)
+    .order("id", { ascending: true });
+
+  if (error) throw new Error("Greška pri dohvaćanju zadataka: " + error.message);
+  return data || [];
 }
 
 async function addTask(title, subjectId, deadline, priority) {
-  // pronalazimo naziv predmeta po id-u jer Supabase tabela čuva naziv predmeta u koloni "subject"
   const sub = getSubjects().find((s) => s.id === subjectId);
   const subject = sub ? sub.name : "Opšte";
 
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks`, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-      "Content-Type": "application/json",
-      Prefer: "return=representation", // traži da server odmah vrati novokreirani red
-    },
-    body: JSON.stringify({
+  const { data, error } = await sbClient
+    .from("tasks")
+    .insert({
       title,
       subject,
       deadline: deadline || todayStr(),
       priority,
       done: false,
-      owner: sessionId, // čiji je zadatak
-      published: true, // stavljamo true da ga SELECT politika odmah prikaže
-    }),
-  });
+      owner: sessionId,
+      published: true,
+    })
+    .select()
+    .single();
 
-  if (!res.ok) throw new Error("Greška pri dodavanju zadatka: " + res.status);
-  const rows = await res.json();
-  return rows[0];
+  if (error) throw new Error("Greška pri dodavanju zadatka: " + error.message);
+  return data;
 }
 
 async function updateTask(id, title, subject, deadline, priority) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${id}&owner=eq.${sessionId}`, {
-    method: "PATCH", // PATCH mijenja samo navedena polja
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ title, subject, deadline, priority }),
-  });
+  const { error } = await sbClient
+    .from("tasks")
+    .update({ title, subject, deadline, priority })
+    .eq("id", id)
+    .eq("owner", sessionId);
 
-  if (!res.ok) throw new Error("Greška pri izmjeni zadatka: " + res.status);
+  if (error) throw new Error("Greška pri izmjeni zadatka: " + error.message);
 }
 
 async function toggleTask(id) {
-  // prvo pročitamo trenutno stanje zadatka sa servera da znamo da li je true ili false
-  const rows = await fetchFromSupabase("tasks", `id=eq.${id}&owner=eq.${sessionId}&select=done`);
-  if (!rows.length) return;
+  const { data: row, error: fetchErr } = await sbClient
+    .from("tasks")
+    .select("done")
+    .eq("id", id)
+    .eq("owner", sessionId)
+    .single();
 
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${id}&owner=eq.${sessionId}`, {
-    method: "PATCH",
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ done: !rows[0].done }),
-  });
+  if (fetchErr || !row) return;
 
-  if (!res.ok) throw new Error("Greška pri izmjeni zadatka: " + res.status);
+  const { error } = await sbClient
+    .from("tasks")
+    .update({ done: !row.done })
+    .eq("id", id)
+    .eq("owner", sessionId);
+
+  if (error) throw new Error("Greška pri izmjeni zadatka: " + error.message);
 }
 
 async function deleteTask(id) {
-  await deleteTasksWhere(`id=eq.${id}&owner=eq.${sessionId}`);
+  const { error } = await sbClient
+    .from("tasks")
+    .delete()
+    .eq("id", id)
+    .eq("owner", sessionId);
+
+  if (error) throw new Error("Greška pri brisanju zadatka: " + error.message);
+}
+
+// ---------- server podsjetnici za Web Push ----------
+
+async function syncReminderToServer(title, atLocalStr) {
+  if (!sessionId) return;
+  const remindAtIso = new Date(atLocalStr).toISOString();
+  await sbClient.from("reminders").insert({
+    user_id: sessionId,
+    title: "StudyTrack Podsjetnik",
+    body: title,
+    remind_at: remindAtIso,
+  });
 }
 
 // ---------- navike ----------
@@ -231,16 +243,16 @@ function getHabits() {
 }
 
 function addHabit(name) {
-  habits.push({ id: newId(), userId: sessionId, name, dates: [] }); // dates = lista dana kad je navika urađena
+  habits.push({ id: newId(), userId: sessionId, name, dates: [] });
   saveData();
 }
 
 function toggleHabitDate(id, date) {
   const habit = habits.find((h) => h.id === id && h.userId === sessionId);
   if (habit.dates.includes(date)) {
-    habit.dates = habit.dates.filter((d) => d !== date); // već označeno pa skini
+    habit.dates = habit.dates.filter((d) => d !== date);
   } else {
-    habit.dates.push(date); // nije označeno pa dodaj
+    habit.dates.push(date);
   }
   saveData();
 }

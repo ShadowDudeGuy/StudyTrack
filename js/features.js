@@ -1,6 +1,6 @@
 // features.js = podsjetnici, rokovi, kalendar, fokus tajmer, podzadaci, ponavljanje, brzo dodavanje, rezervna kopija
 // koristi stvari iz data.js, app.js i ai.js, pa se učitava zadnji
-// zadaci ostaju na Supabase-u. ovdje dodatni podaci (podzadaci, podsjetnici, fokus) idu u localStorage, kao navike
+// zadaci i push podsjetnici idu na Supabase. ovdje dodatni podaci (podzadaci, fokus) idu u localStorage, kao navike
 
 const LS = { meta: "st-meta", reminders: "st-reminders", focus: "st-focus", goals: "st-goals", sound: "st-sound" };
 
@@ -102,11 +102,18 @@ function changeReminders(fn) {
 
 function addReminder(text, at, taskId = null) {
   changeReminders((list) => [...list, { id: newId(), userId: sessionId, taskId, text, at, state: "pending" }]);
+  if (typeof syncReminderToServer === "function") {
+    syncReminderToServer(text, at); // šalje na Supabase da Edge Function pošalje push i kad je tab zatvoren
+  }
   refreshReminders();
 }
 
 function setReminderState(id, state, at) {
   changeReminders((list) => list.map((r) => (r.id === id ? { ...r, state, at: at || r.at } : r)));
+  if (state === "pending" && at && typeof syncReminderToServer === "function") {
+    const target = myReminders().find((r) => r.id === id);
+    if (target) syncReminderToServer(target.text, at); // ako je odgođeno 10 min, zakaži novi server push
+  }
   refreshReminders();
 }
 
@@ -152,7 +159,7 @@ function showNotification(body) { // obavijest preglednika, klik na nju vraća n
 function renderNotifyBox() {
   const s = notifyState();
   $("notify-status").textContent = {
-    granted: "Obavijesti su uključene. Javljaju se dok je StudyTrack otvoren u tabu.",
+    granted: "Obavijesti su uključene (rade i u pozadini putem servera).",
     denied: "Obavijesti su blokirane. Dozvoli ih u postavkama preglednika (ikona pored adrese).",
     default: "Obavijesti još nisu uključene.",
     unsupported: "Ovaj preglednik ne podržava obavijesti.",
@@ -235,8 +242,12 @@ function renderReminders() {
 }
 
 $("notify-enable").addEventListener("click", async () => {
-  const result = await Notification.requestPermission();
-  toast(result === "granted" ? "Obavijesti uključene." : "Obavijesti nisu dozvoljene.", result === "granted" ? "" : "error");
+  if (typeof enablePushNotifications === "function" && typeof sbClient !== "undefined") {
+    await enablePushNotifications(sbClient);
+  } else {
+    const result = await Notification.requestPermission();
+    toast(result === "granted" ? "Obavijesti uključene." : "Obavijesti nisu dozvoljene.", result === "granted" ? "" : "error");
+  }
   renderNotifyBox();
 });
 $("notify-test").addEventListener("click", () => {
