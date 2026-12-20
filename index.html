@@ -28,7 +28,7 @@
 
       <form id="login-form"> <!-- form = obrazac, šalje upisane podatke kad klikneš submit -->
         <label for="login-username">Korisničko ime</label> <!-- label je natpis uz polje, for ga veže za id polja -->
-        <input type="email" id="login-username" placeholder="Email" required /> <!-- required = ne može prazno -->
+        <input type="text" id="login-username" placeholder="Korisničko ime" required /> <!-- required = ne može prazno -->
         <label for="login-password">Lozinka</label>
         <input type="password" id="login-password" required>
         <button type="submit" id="login-btn">Prijavi se</button>
@@ -395,7 +395,7 @@
   </div>
 
   <!-- JavaScript, redoslijed je bitan: data.js prvo jer ga app.js koristi -->
-  <script src="https://jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/data.js"></script>
   <script src="js/app.js"></script>
   <script src="js/ai.js"></script>
