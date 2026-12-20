@@ -1,0 +1,398 @@
+/* features.css = stil za podsjetnike, rokove, kalendar, fokus tajmer i detalje zadatka */
+
+.muted {
+  color: var(--muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.group-title {
+  margin-top: 24px;
+}
+
+.section-gap {
+  margin-top: 32px;
+}
+
+/* dugmad */
+.btn,
+.btn-primary {
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.btn:hover {
+  background: var(--bg-active);
+}
+
+.btn-primary {
+  background: var(--success);
+  border-color: var(--success-hover);
+  color: #fff;
+  padding: 6px 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.btn-primary:hover {
+  background: var(--success-hover);
+}
+
+label.btn {
+  display: inline-block;
+  margin: 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+textarea {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* oznake u listi zadataka */
+.chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.chip-late {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.chip-soon {
+  color: var(--attention);
+  border-color: var(--attention);
+}
+
+/* brzo dodavanje */
+#quick-form,
+#reminder-form,
+#goal-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+#quick-form input,
+#reminder-form input[type="text"] {
+  flex: 1;
+  min-width: 180px;
+}
+
+#quick-preview {
+  min-height: 18px;
+  margin: -4px 0 12px;
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+/* traka s aktivnim podsjetnicima */
+#reminder-banner {
+  margin: 12px 16px 0;
+}
+
+.banner-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--attention);
+  border-radius: 6px;
+}
+
+.banner-item .item-actions button {
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  padding: 3px 12px;
+  font-size: 12px;
+}
+
+/* prazna stanja */
+#reminder-upcoming:empty::before { content: "Nema podsjetnika."; }
+#reminder-past:empty::before { content: "Još ništa završeno."; }
+#day-tasks:empty::before { content: "Nema rokova za taj dan."; }
+
+#deadline-groups:empty::before {
+  content: "Nema otvorenih rokova.";
+  display: block;
+  color: var(--muted);
+}
+
+/* rokovi */
+#deadline-cards,
+#focus-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+/* kalendar */
+#cal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#cal-title {
+  flex: 1;
+  text-transform: capitalize;
+}
+
+#cal-head button {
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  padding: 2px 10px;
+}
+
+#cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-dow {
+  padding: 4px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cal-day {
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 4px 6px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  text-align: left;
+}
+
+.cal-day:hover {
+  background: var(--bg-hover);
+}
+
+.cal-day.other {
+  opacity: 0.45;
+}
+
+.cal-day.today .cal-num {
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.cal-day.selected {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.cal-dots {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.cal-dots i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border-radius: 50%;
+}
+
+.p-high { background: var(--danger); }
+.p-medium { background: var(--attention); }
+.p-low { background: var(--success-fg); }
+
+/* fokus tajmer */
+#focus-card {
+  max-width: 420px;
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+#focus-time {
+  font-family: var(--mono);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+#focus-phase {
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.focus-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.progress {
+  height: 8px;
+  margin: 4px 0 8px;
+  border-radius: 4px;
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+
+.progress > div {
+  width: 0;
+  height: 100%;
+  background: var(--success-fg);
+}
+
+#goal-box {
+  max-width: 420px;
+  margin-bottom: 24px;
+}
+
+#focus-chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  align-items: end;
+  height: 140px;
+  margin-bottom: 32px;
+}
+
+.bar-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  gap: 4px;
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.bar {
+  width: 100%;
+  max-width: 36px;
+  min-height: 2px;
+  background: var(--success);
+  border-radius: 3px 3px 0 0;
+}
+
+/* detalji zadatka */
+#detail-dialog {
+  background: var(--bg-subtle);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  width: min(520px, calc(100vw - 32px));
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+#detail-dialog::backdrop {
+  background: rgba(1, 4, 9, 0.7);
+}
+
+#detail-dialog h3 {
+  margin-bottom: 8px;
+}
+
+.detail-sec {
+  margin-bottom: 20px;
+}
+
+.subtasks {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.subtask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.subtask span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.subtask.done span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+#backup-box {
+  max-width: 400px;
+  margin-bottom: 32px;
+}
+
+#backup-box p {
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  #deadline-cards,
+  #focus-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .cal-day {
+    min-height: 44px;
+  }
+}

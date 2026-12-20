@@ -319,6 +319,7 @@ function renderTasks(allTasks = cachedTasks) {
         task.done
       );
       li.classList.add("prio-" + task.priority);
+      li.dataset.id = task.id; // features.js po ovome nađe zadatak i dodaje oznake
       if (!task.done && task.deadline && task.deadline < today) li.classList.add("overdue");
       list.append(li);
     });

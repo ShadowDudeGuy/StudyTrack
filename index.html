@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="css/style.css"> <!-- veza na CSS -->
   <link rel="stylesheet" href="css/ai.css">
   <link rel="stylesheet" href="css/extra.css">
+  <link rel="stylesheet" href="css/features.css">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 </head>
 <body>
@@ -67,7 +68,10 @@
         <nav id="sidebar-nav">
           <button class="nav-item active" data-view="dashboard">Početna</button> <!-- data-view = naš atribut, JS ga čita da zna koji ekran da otvori -->
           <button class="nav-item" data-view="tasks">Zadaci</button>
+          <button class="nav-item" data-view="deadlines">Rokovi <span class="badge" id="nav-overdue" hidden></span></button>
+          <button class="nav-item" data-view="reminders">Podsjetnici <span class="badge" id="nav-due" hidden></span></button>
           <button class="nav-item" data-view="habits">Navike</button>
+          <button class="nav-item" data-view="focus">Fokus</button>
           <button class="nav-item" data-view="stats">Statistika</button>
           <button class="nav-item" id="nav-assistant">AI asistent</button>
           <button class="nav-item" data-view="settings">Postavke</button>
@@ -130,6 +134,12 @@
         <section id="view-tasks" class="view" hidden>
           <h2>Zadaci</h2>
 
+          <form id="quick-form">
+            <input type="text" id="quick-input" placeholder='Brzo dodavanje: "Zadaća iz fizike sutra #Fizika !visok"' autocomplete="off">
+            <button type="submit" class="btn-primary">Dodaj</button>
+          </form>
+          <p id="quick-preview"></p>
+
           <form id="task-form">
             <input type="text" id="task-title" placeholder="Šta treba uraditi?" required>
             <select id="task-subject" required></select> <!-- padajuća lista, opcije ubacuje JS iz predmeta -->
@@ -164,6 +174,107 @@
           </form>
 
           <ul id="habit-list" class="list"></ul>
+        </section>
+
+        <!-- ROKOVI -->
+        <section id="view-deadlines" class="view" hidden>
+          <h2>Rokovi</h2>
+
+          <div id="deadline-cards">
+            <div class="card">
+              <span class="card-number" id="dl-late">0</span>
+              <span class="card-label">Kasni</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="dl-today">0</span>
+              <span class="card-label">Rok danas</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="dl-week">0</span>
+              <span class="card-label">Narednih 7 dana</span>
+            </div>
+          </div>
+
+          <div id="deadline-groups"></div>
+
+          <h3 class="section-gap">Kalendar</h3>
+          <div id="cal-head">
+            <button type="button" id="cal-prev" aria-label="Prethodni mjesec">&lsaquo;</button>
+            <strong id="cal-title"></strong>
+            <button type="button" id="cal-today">Danas</button>
+            <button type="button" id="cal-next" aria-label="Sljedeći mjesec">&rsaquo;</button>
+          </div>
+          <div id="cal-grid"></div>
+          <div class="panel-title"><h3 id="day-title"></h3></div>
+          <ul id="day-tasks" class="list"></ul>
+        </section>
+
+        <!-- PODSJETNICI -->
+        <section id="view-reminders" class="view" hidden>
+          <h2>Podsjetnici</h2>
+
+          <form id="reminder-form">
+            <input type="text" id="reminder-text" placeholder="Čega da te podsjetim?" required>
+            <input type="datetime-local" id="reminder-at" required>
+            <button type="submit" class="btn-primary">Dodaj podsjetnik</button>
+          </form>
+          <p class="muted">Podsjetnici se javljaju dok je StudyTrack otvoren u tabu. Dugme "Obavijesti" u gornjoj traci uključuje i obavijesti preglednika.</p>
+
+          <h3 class="group-title">Aktivni i nadolazeći</h3>
+          <ul id="reminder-upcoming" class="list"></ul>
+          <h3 class="group-title">Završeni</h3>
+          <ul id="reminder-past" class="list"></ul>
+        </section>
+
+        <!-- FOKUS -->
+        <section id="view-focus" class="view" hidden>
+          <h2>Fokus</h2>
+
+          <div id="focus-card" class="card">
+            <div id="focus-time">25:00</div>
+            <div id="focus-phase">Rad</div>
+            <div class="focus-controls">
+              <select id="focus-mode" aria-label="Trajanje">
+                <option value="25-5">25 / 5 min</option>
+                <option value="50-10">50 / 10 min</option>
+                <option value="15-3">15 / 3 min</option>
+              </select>
+              <select id="focus-subject" aria-label="Predmet"></select>
+            </div>
+            <div class="focus-controls">
+              <button type="button" id="focus-start" class="btn-primary">Pokreni</button>
+              <button type="button" id="focus-skip" class="btn">Preskoči</button>
+              <button type="button" id="focus-reset" class="btn">Resetuj</button>
+            </div>
+          </div>
+
+          <div id="focus-cards">
+            <div class="card">
+              <span class="card-number" id="focus-today">0</span>
+              <span class="card-label">Minuta danas</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="focus-week">0</span>
+              <span class="card-label">Minuta ove sedmice</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="focus-sessions">0</span>
+              <span class="card-label">Sesija danas</span>
+            </div>
+          </div>
+
+          <div id="goal-box">
+            <h3>Sedmični cilj (minute)</h3>
+            <form id="goal-form">
+              <input type="number" id="goal-input" min="0" step="30" placeholder="npr. 600">
+              <button type="submit" class="btn-primary">Spremi</button>
+            </form>
+            <div class="progress"><div id="goal-progress-bar"></div></div>
+            <span class="muted" id="goal-progress-text"></span>
+          </div>
+
+          <h3>Zadnjih 7 dana</h3>
+          <div id="focus-chart"></div>
         </section>
 
         <!-- STATISTIKA -->
@@ -214,6 +325,15 @@
             <button type="submit" id="change-password-btn">Promijeni lozinku</button>
           </form>
 
+          <div id="backup-box" class="card">
+            <h3>Rezervna kopija</h3>
+            <p>Izvezi zadatke, navike, podsjetnike i fokus sesije u jedan fajl, ili ih uvezi nazad. Uvoz samo dodaje, ništa ne briše.</p>
+            <div class="row">
+              <button type="button" id="export-btn" class="btn">Izvezi (JSON)</button>
+              <label class="btn">Uvezi<input type="file" id="import-file" accept="application/json" hidden></label>
+            </div>
+          </div>
+
           <div id="danger-zone">
             <h3>Opasna zona</h3>
             <p>Brisanjem računa nestaju svi tvoji zadaci i navike.</p>
@@ -256,6 +376,10 @@
       </form>
     </dialog>
 
+    <dialog id="detail-dialog">
+      <div id="detail-body"></div>
+    </dialog>
+
     <footer id="footer">
       <p>StudyTrack &copy; 2026</p>
     </footer>
@@ -267,5 +391,6 @@
   <script src="js/ai.js"></script>
   <script src="js/ai-plan.js"></script>
   <script src="js/extra.js"></script>
+  <script src="js/features.js"></script>
 </body>
 </html>
