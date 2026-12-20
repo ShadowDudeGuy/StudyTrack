@@ -609,8 +609,26 @@ window.addEventListener("unhandledrejection", (e) => {
   toast("Greška: " + (e.reason && e.reason.message ? e.reason.message : "pokušaj ponovo"), "error");
 });
 
+
 // ---------- pokretanje ----------
 // ako je neko već ulogovan odmah otvori aplikaciju, inače prijava
+sbClient.auth.onAuthStateChange(async (event, session) => {
+  if (event === "SIGNED_IN" && session?.user) {
+    currentUser = mapAuthUser(session.user);
+    sessionId = currentUser.id;
+    // Očisti #access_token iz URL-a nakon potvrde emaila
+    if (window.location.hash.includes("access_token")) {
+      history.replaceState(null, "", window.location.pathname);
+    }
+    await showApp();
+  } else if (event === "SIGNED_OUT") {
+    currentUser = null;
+    sessionId = null;
+    cachedTasks = [];
+    showAuth();
+  }
+});
+
 (async () => {
   const user = await initAuth();
   if (user) {
