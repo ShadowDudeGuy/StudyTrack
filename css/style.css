@@ -24,6 +24,15 @@
   box-sizing: border-box; /* padding i okvir ulaze u širinu elementa, pa se ništa ne raširi */
 }
 
+/* nigdje se ne vide trake za skrolanje, a skrolanje i dalje radi */
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
 [hidden] {
   display: none !important; /* bez ovoga hidden ne radi na elementima koji imaju svoj display. !important pobjeđuje ostala pravila */
 }

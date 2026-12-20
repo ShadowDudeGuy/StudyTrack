@@ -2,7 +2,7 @@
 // koristi stvari iz data.js, app.js i ai.js, pa se učitava zadnji
 // zadaci ostaju na Supabase-u. ovdje dodatni podaci (podzadaci, podsjetnici, fokus) idu u localStorage, kao navike
 
-const LS = { meta: "st-meta", reminders: "st-reminders", focus: "st-focus", goals: "st-goals" };
+const LS = { meta: "st-meta", reminders: "st-reminders", focus: "st-focus", goals: "st-goals", sound: "st-sound" };
 
 function lsGet(key, fallback) {
   try {
@@ -115,11 +115,57 @@ function removeReminder(id) {
   refreshReminders();
 }
 
+// ---------- obavijesti ----------
+
+function notifyState() { // granted, denied, default ili unsupported
+  return "Notification" in window ? Notification.permission : "unsupported";
+}
+
+function beep() { // kratak zvuk, ako je uključen
+  if (localStorage.getItem(LS.sound) === "off") return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.5);
+  } catch (err) {
+    // preglednik blokira zvuk dok ne klikneš nešto na stranici, nije bitno
+  }
+}
+
+function showNotification(body) { // obavijest preglednika, klik na nju vraća na podsjetnike
+  if (notifyState() !== "granted") return;
+  const n = new Notification("StudyTrack", { body });
+  n.onclick = () => {
+    window.focus();
+    showView("reminders");
+    n.close();
+  };
+}
+
+function renderNotifyBox() {
+  const s = notifyState();
+  $("notify-status").textContent = {
+    granted: "Obavijesti su uključene. Javljaju se dok je StudyTrack otvoren u tabu.",
+    denied: "Obavijesti su blokirane. Dozvoli ih u postavkama preglednika (ikona pored adrese).",
+    default: "Obavijesti još nisu uključene.",
+    unsupported: "Ovaj preglednik ne podržava obavijesti.",
+  }[s];
+  $("notify-enable").hidden = s !== "default";
+  $("notify-test").hidden = s !== "granted";
+  $("notify-sound").checked = localStorage.getItem(LS.sound) !== "off";
+}
+
 function notifyDue(r) {
   toast("Podsjetnik: " + r.text);
-  if ("Notification" in window && Notification.permission === "granted") {
-    new Notification("StudyTrack podsjetnik", { body: r.text });
-  }
+  showNotification(r.text);
+  beep();
 }
 
 function checkReminders() {
@@ -162,6 +208,7 @@ function renderBanner() {
 }
 
 function renderReminders() {
+  renderNotifyBox();
   const up = $("reminder-upcoming");
   const past = $("reminder-past");
   up.textContent = "";
@@ -186,6 +233,20 @@ function renderReminders() {
       (r.state === "done" ? past : up).append(li);
     });
 }
+
+$("notify-enable").addEventListener("click", async () => {
+  const result = await Notification.requestPermission();
+  toast(result === "granted" ? "Obavijesti uključene." : "Obavijesti nisu dozvoljene.", result === "granted" ? "" : "error");
+  renderNotifyBox();
+});
+$("notify-test").addEventListener("click", () => {
+  showNotification("Ovako izgleda podsjetnik.");
+  beep();
+});
+$("notify-sound").addEventListener("change", (e) => {
+  localStorage.setItem(LS.sound, e.target.checked ? "on" : "off");
+  if (e.target.checked) beep();
+});
 
 $("reminder-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -298,7 +359,8 @@ $("cal-today").addEventListener("click", () => {
 // ---------- fokus tajmer (pomodoro) ----------
 
 const MODES = { "25-5": [25, 5], "50-10": [50, 10], "15-3": [15, 3] }; // minute rada i pauze
-const timer = { phase: "work", running: false, endAt: 0, remaining: 25 * 60, handle: null };
+const timer = { phase: "work", running: false, endAt: 0, remaining: 25 * 60, planned: 25 * 60, sid: newId(), logged: 0, handle: null };
+// planned = trajanje trenutne faze u sekundama, sid = id sesije, logged = koliko je minuta ove sesije već upisano
 
 function plannedSec() {
   const [work, rest] = MODES[$("focus-mode").value];
@@ -319,48 +381,70 @@ function drawTimer() {
   document.title = timer.running ? text + " · StudyTrack" : "StudyTrack";
 }
 
+// svaka potpuna minuta rada se upiše čim prođe, pa brojevi rastu dok tajmer radi, a ne tek na kraju sesije
+function syncElapsed() {
+  if (timer.phase !== "work") return;
+  const mins = Math.floor((timer.planned - timerLeft()) / 60);
+  if (mins > timer.logged) {
+    logFocus(mins - timer.logged);
+    timer.logged = mins;
+    renderFocus();
+    renderGoalCard();
+  }
+}
+
+function tick() {
+  syncElapsed();
+  if (timerLeft() <= 0) finishPhase(true);
+  else drawTimer();
+}
+
 function startPause() {
   if (timer.running) {
+    syncElapsed();
     timer.remaining = timerLeft();
     timer.running = false;
     clearInterval(timer.handle);
   } else {
     timer.endAt = Date.now() + timer.remaining * 1000;
     timer.running = true;
-    timer.handle = setInterval(() => (timerLeft() <= 0 ? finishPhase(true) : drawTimer()), 500);
+    timer.handle = setInterval(tick, 500);
   }
   drawTimer();
 }
 
+function startPhase(phase) { // nova faza: nova sesija ako je rad
+  timer.phase = phase;
+  timer.remaining = timer.planned = plannedSec();
+  timer.logged = 0;
+  timer.sid = newId();
+}
+
 function finishPhase(completed) { // completed = true kad je vrijeme isteklo, false kad preskočiš
-  const elapsed = plannedSec() - timerLeft();
+  syncElapsed();
   clearInterval(timer.handle);
   timer.running = false;
-  if (timer.phase === "work") {
-    const mins = completed ? plannedSec() / 60 : Math.floor(elapsed / 60); // preskočena sesija računa samo ono što je odrađeno
-    if (mins >= 1) logFocus(mins);
-  }
   if (completed) {
     const msg = timer.phase === "work" ? "Sesija je gotova. Vrijeme za pauzu." : "Pauza je gotova. Nazad na učenje.";
     toast(msg);
-    if ("Notification" in window && Notification.permission === "granted") new Notification("StudyTrack", { body: msg });
+    showNotification(msg);
+    beep();
   }
-  timer.phase = timer.phase === "work" ? "break" : "work";
-  timer.remaining = plannedSec();
+  startPhase(timer.phase === "work" ? "break" : "work");
   drawTimer();
   renderFocus();
 }
 
 function resetTimer() {
+  syncElapsed(); // upiši šta je do sad odrađeno
   clearInterval(timer.handle);
   timer.running = false;
-  timer.phase = "work";
-  timer.remaining = plannedSec();
+  startPhase("work");
   drawTimer();
 }
 
 function logFocus(minutes) {
-  lsSet(LS.focus, [...lsGet(LS.focus, []), { id: newId(), userId: sessionId, date: todayStr(), minutes, subject: $("focus-subject").value }]);
+  lsSet(LS.focus, [...lsGet(LS.focus, []), { id: newId(), userId: sessionId, date: todayStr(), minutes, sid: timer.sid, subject: $("focus-subject").value }]);
 }
 
 function myFocus() {
@@ -386,14 +470,18 @@ function renderFocus() {
   const sessions = myFocus().filter((f) => f.date === today);
   $("focus-today").textContent = sessions.reduce((s, f) => s + f.minutes, 0);
   $("focus-week").textContent = minutesSince(weekStart());
-  $("focus-sessions").textContent = sessions.length;
+  $("focus-sessions").textContent = new Set(sessions.map((f) => f.sid || f.id)).size; // jedna sesija = više upisanih minuta
 
   const select = $("focus-subject"); // predmet se pamti uz svaku sesiju
-  const keep = select.value;
-  select.textContent = "";
-  select.add(new Option("Bez predmeta", ""));
-  getSubjects().forEach((s) => select.add(new Option(s.name, s.name)));
-  select.value = keep;
+  const names = getSubjects().map((s) => s.name);
+  if (select.dataset.sig !== names.join("|")) { // ponovo pravimo opcije samo kad se predmeti promijene, da se otvorena lista ne zatvara
+    const keep = select.value;
+    select.textContent = "";
+    select.add(new Option("Bez predmeta", ""));
+    names.forEach((name) => select.add(new Option(name, name)));
+    select.value = keep;
+    select.dataset.sig = names.join("|");
+  }
 
   const goal = getGoal();
   if (document.activeElement !== $("goal-input")) $("goal-input").value = goal || "";
@@ -594,24 +682,11 @@ function detailRepeat(meta) {
   );
 }
 
-// oznake u listi zadataka: koliko je ostalo do roka, napredak podzadataka, podsjetnik, ponavljanje
+// dugme Detalji u svakom zadatku u listi
 function decorateTasks() {
-  const reminders = myReminders().filter((r) => r.state !== "done");
-  const chip = (text, kind) => h("span", { class: "chip" + (kind ? " chip-" + kind : "") }, text);
   document.querySelectorAll("#task-list li[data-id]").forEach((li) => {
     const task = cachedTasks.find((t) => String(t.id) === li.dataset.id);
-    if (!task) return;
-    const meta = getMeta(task.id);
-    const chips = [];
-    if (!task.done && task.deadline) {
-      const d = dayDiff(task.deadline);
-      chips.push(chip(countdownText(d), d < 0 ? "late" : d <= 1 ? "soon" : ""));
-    }
-    if (meta.subtasks.length) chips.push(chip(meta.subtasks.filter((s) => s.done).length + "/" + meta.subtasks.length));
-    if (meta.repeat !== "none") chips.push(chip("ponavlja se"));
-    if (reminders.some((r) => String(r.taskId) === String(task.id))) chips.push(chip("podsjetnik"));
-    li.querySelector(".item-meta").append(...chips);
-    li.querySelector(".item-actions").prepend(makeButton("Detalji", () => openDetail(task)));
+    if (task) li.querySelector(".item-actions").prepend(makeButton("Detalji", () => openDetail(task)));
   });
 }
 
@@ -792,7 +867,7 @@ async function importData(file) {
     const haveF = lsGet(LS.focus, []).map((f) => f.id);
     (data.focus || []).forEach((f) => {
       if (haveF.includes(f.id) || !isDate(f.date) || !(f.minutes > 0)) return;
-      lsSet(LS.focus, [...lsGet(LS.focus, []), { id: f.id, userId: sessionId, date: f.date, minutes: Number(f.minutes), subject: str(f.subject, 50) }]);
+      lsSet(LS.focus, [...lsGet(LS.focus, []), { id: f.id, userId: sessionId, date: f.date, minutes: Number(f.minutes), sid: f.sid || f.id, subject: str(f.subject, 50) }]);
     });
   } catch (err) {
     toast("Uvoz nije završen do kraja.", "error");

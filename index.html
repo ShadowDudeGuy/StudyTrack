@@ -218,7 +218,15 @@
             <input type="datetime-local" id="reminder-at" required>
             <button type="submit" class="btn-primary">Dodaj podsjetnik</button>
           </form>
-          <p class="muted">Podsjetnici se javljaju dok je StudyTrack otvoren u tabu. Dugme "Obavijesti" u gornjoj traci uključuje i obavijesti preglednika.</p>
+          <div id="notify-box" class="card">
+            <h3>Obavijesti</h3>
+            <p id="notify-status" class="muted"></p>
+            <div class="row">
+              <button type="button" id="notify-enable" class="btn-primary">Uključi obavijesti</button>
+              <button type="button" id="notify-test" class="btn">Pošalji probnu</button>
+            </div>
+            <label class="check"><input type="checkbox" id="notify-sound"> Zvuk uz podsjetnik</label>
+          </div>
 
           <h3 class="group-title">Aktivni i nadolazeći</h3>
           <ul id="reminder-upcoming" class="list"></ul>

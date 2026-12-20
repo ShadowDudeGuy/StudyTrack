@@ -77,26 +77,23 @@ textarea:focus {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-/* oznake u listi zadataka */
-.chip {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--muted);
+/* obavijesti u podsjetnicima */
+#notify-box {
+  max-width: 520px;
+  margin-bottom: 24px;
 }
 
-.chip-late {
-  color: var(--danger);
-  border-color: var(--danger);
+#notify-box p {
+  margin: 0 0 12px;
 }
 
-.chip-soon {
-  color: var(--attention);
-  border-color: var(--attention);
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 400;
+  cursor: pointer;
 }
 
 /* brzo dodavanje */
