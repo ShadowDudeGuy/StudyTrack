@@ -76,17 +76,29 @@ async function registerUser(username, email, password) {
 
 async function registerUser(username, email, password) {
   username = username.trim();
-  const authEmail = usernameToEmail(username);
+  email = email.trim();
   const { data, error } = await sbClient.auth.signUp({
-    email: authEmail,
+    email,
     password,
-    options: { data: { username, contact_email: email.trim() } },
+    options: {
+      data: { username },
+      emailRedirectTo: window.location.origin,
+    },
   });
   if (error) return { ok: false, error: error.message };
+
+  if (!data.session) {
+    return {
+      ok: false,
+      error: "Provjeri svoj email i klikni na link za potvrdu računa prije prijave.",
+    };
+  }
+
   currentUser = mapAuthUser(data.user);
   sessionId = currentUser ? currentUser.id : null;
   return { ok: true };
 }
+
 
 async function loginUser(username, email, password) {
   const { data, error } = await sbClient.auth.signInWithPassword({
