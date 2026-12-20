@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head> <!-- podaci o stranici -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- da stranica radi na mobitelu -->
+  <title>StudyTrack</title>
+  <link rel="stylesheet" href="css/style.css"> <!-- veza na CSS -->
+</head>
+<body>
+
+  <!-- EKRAN ZA PRIJAVU -->
+  <div id="auth-view"> <!-- div - obična kutija koja grupiše elemente. id - ime po kojem ga JS i CSS nalaze -->
+    <div id="auth-box">
+      <h1 id="auth-logo">StudyTrack</h1>
+      <p id="auth-subtitle">Planer učenja i tracker navika</p>
+
+      <div id="auth-tabs">
+        <button id="tab-login" class="active">Prijava</button> <!-- class = grupa za zajednički stil -->
+        <button id="tab-register">Registracija</button>
+      </div>
+
+      <p id="auth-error" hidden></p> <!-- hidden = skriveno, JS ga prikaže kad ima greške -->
+
+      <form id="login-form"> <!-- form = obrazac, šalje upisane podatke kad klikneš submit -->
+        <label for="login-username">Korisničko ime</label> <!-- label je natpis uz polje, for ga veže za id polja -->
+        <input type="text" id="login-username" required> <!-- required = ne može prazno -->
+        <label for="login-password">Lozinka</label>
+        <input type="password" id="login-password" required>
+        <button type="submit" id="login-btn">Prijavi se</button>
+      </form>
+
+      <form id="register-form" hidden> <!-- registracija, skrivena dok ne klikneš tab -->
+        <label for="register-username">Korisničko ime</label>
+        <input type="text" id="register-username" required>
+        <label for="register-email">Email</label>
+        <input type="email" id="register-email" required>
+        <label for="register-password">Lozinka</label>
+        <input type="password" id="register-password" minlength="6" required> <!-- minimum 6 znakova -->
+        <button type="submit" id="register-btn">Napravi račun</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APLIKACIJA -->
+  <div id="app-view" hidden>
+
+    <!-- gornja traka -->
+    <header id="topbar">
+      <button id="menu-toggle" aria-label="Meni">&#9776;</button> <!-- hamburger meni, samo na mobitelu -->
+      <span id="topbar-logo">StudyTrack</span>
+      <input type="search" id="search-input" placeholder="Pretraži zadatke i navike...">
+      <div id="user-menu">
+        <span id="user-avatar"></span>
+        <span id="user-name"></span>
+        <button id="logout-btn">Odjava</button>
+      </div>
+    </header>
+
+    <div id="layout"> <!-- 3 kolone: sidebar, sredina, desni panel -->
+
+      <!-- lijevi meni i predmeti -->
+      <aside id="sidebar">
+        <nav id="sidebar-nav">
+          <button class="nav-item active" data-view="dashboard">Početna</button> <!-- data-view = naš atribut, JS ga čita da zna koji ekran da otvori -->
+          <button class="nav-item" data-view="tasks">Zadaci</button>
+          <button class="nav-item" data-view="habits">Navike</button>
+          <button class="nav-item" data-view="stats">Statistika</button>
+          <button class="nav-item" data-view="assistant" disabled>AI asistent <span class="badge">uskoro</span></button> <!-- disabled = isključeno, za AI kasnije -->
+          <button class="nav-item" data-view="settings">Postavke</button>
+        </nav>
+
+        <div id="subjects-box">
+          <h3>Predmeti</h3>
+          <ul id="subject-list"></ul> <!-- lista, JS ubacuje predmete -->
+          <form id="subject-form">
+            <input type="text" id="subject-name" placeholder="Novi predmet" required>
+            <button type="submit" id="add-subject-btn">+</button>
+          </form>
+        </div>
+      </aside>
+
+      <!-- glavni dio: 5 sekcija, a vidi se samo jedna odjednom -->
+      <main id="content">
+
+        <!-- POČETNA -->
+        <section id="view-dashboard" class="view">
+          <h2 id="greeting">Dobar dan!</h2>
+
+          <div id="ai-box"> <!-- mjesto za AI, isključeno dok ga ne napravimo -->
+            <input type="text" id="ai-input" placeholder="Pitaj AI asistenta (uskoro)..." disabled>
+          </div>
+
+          <div id="summary-cards"> <!-- 4 kartice s brojevima -->
+            <div class="card">
+              <span class="card-number" id="sum-open">0</span>
+              <span class="card-label">Otvoreni zadaci</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="sum-today">0</span>
+              <span class="card-label">Rok danas</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="sum-habits">0</span>
+              <span class="card-label">Navike urađene danas</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="sum-streak">0</span>
+              <span class="card-label">Najduži niz</span>
+            </div>
+          </div>
+
+          <div class="panel-title">
+            <h3>Prvi sljedeći rokovi</h3>
+            <button class="link-btn" data-view="tasks">Pogledaj sve</button>
+          </div>
+          <ul id="upcoming-list" class="list"></ul>
+
+          <div class="panel-title">
+            <h3>Navike za danas</h3>
+            <button class="link-btn" data-view="habits">Pogledaj sve</button>
+          </div>
+          <ul id="today-habits" class="list"></ul>
+        </section>
+
+        <!-- ZADACI -->
+        <section id="view-tasks" class="view" hidden>
+          <h2>Zadaci</h2>
+
+          <form id="task-form">
+            <input type="text" id="task-title" placeholder="Šta treba uraditi?" required>
+            <select id="task-subject" required></select> <!-- padajuća lista, opcije ubacuje JS iz predmeta -->
+            <input type="date" id="task-deadline" required>
+            <select id="task-priority">
+              <option value="low">Nizak prioritet</option> <!-- value je ono što JS dobije, tekst je ono što korisnik vidi -->
+              <option value="medium" selected>Srednji prioritet</option>
+              <option value="high">Visok prioritet</option>
+            </select>
+            <button type="submit" id="add-task-btn">Dodaj zadatak</button>
+          </form>
+
+          <div id="task-filters"> <!-- filteri po statusu i predmetu -->
+            <button class="filter-btn active" data-filter="all">Svi</button>
+            <button class="filter-btn" data-filter="open">Otvoreni</button>
+            <button class="filter-btn" data-filter="done">Završeni</button>
+            <select id="task-subject-filter">
+              <option value="all">Svi predmeti</option>
+            </select>
+          </div>
+
+          <ul id="task-list" class="list"></ul>
+        </section>
+
+        <!-- NAVIKE -->
+        <section id="view-habits" class="view" hidden>
+          <h2>Navike</h2>
+
+          <form id="habit-form">
+            <input type="text" id="habit-name" placeholder="Nova navika (npr. čitanje 30 min)" required>
+            <button type="submit" id="add-habit-btn">Dodaj naviku</button>
+          </form>
+
+          <ul id="habit-list" class="list"></ul>
+        </section>
+
+        <!-- STATISTIKA -->
+        <section id="view-stats" class="view" hidden>
+          <h2>Statistika</h2>
+
+          <div id="stats-cards">
+            <div class="card">
+              <span class="card-number"><span id="stat-done">0</span> / <span id="stat-total">0</span></span>
+              <span class="card-label">Urađeni zadaci</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="stat-streak">0</span>
+              <span class="card-label">Najduži niz (dana)</span>
+            </div>
+            <div class="card">
+              <span class="card-number" id="stat-percent">0%</span>
+              <span class="card-label">Uspješnost</span>
+            </div>
+          </div>
+
+          <h3>Aktivnost navika (zadnjih 12 sedmica)</h3>
+          <div id="habit-heatmap"></div> <!-- kvadratići kao na GitHubu, crta ih JS -->
+
+          <h3>Zadaci po predmetima</h3>
+          <ul id="subject-stats" class="list"></ul>
+        </section>
+
+        <!-- POSTAVKE -->
+        <section id="view-settings" class="view" hidden>
+          <h2>Postavke</h2>
+
+          <form id="profile-form">
+            <h3>Profil</h3>
+            <label for="settings-username">Korisničko ime</label>
+            <input type="text" id="settings-username" required>
+            <label for="settings-email">Email</label>
+            <input type="email" id="settings-email" required>
+            <button type="submit" id="save-profile-btn">Spremi</button>
+          </form>
+
+          <form id="password-form">
+            <h3>Promjena lozinke</h3>
+            <label for="old-password">Stara lozinka</label>
+            <input type="password" id="old-password" required>
+            <label for="new-password">Nova lozinka</label>
+            <input type="password" id="new-password" minlength="6" required>
+            <button type="submit" id="change-password-btn">Promijeni lozinku</button>
+          </form>
+
+          <div id="danger-zone">
+            <h3>Opasna zona</h3>
+            <p>Brisanjem računa nestaju svi tvoji zadaci i navike.</p>
+            <button id="delete-account-btn">Obriši račun</button>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- desni panel  -->
+      <aside id="right-panel">
+        <div class="card">
+          <h3>Danas</h3>
+          <p id="today-date"></p>
+          <p id="today-summary"></p>
+        </div>
+        <div class="card">
+          <h3>Savjet</h3>
+          <p id="tip-text">Podijeli veliki zadatak na manje dijelove.</p>
+        </div>
+      </aside>
+
+    </div>
+
+    <footer id="footer">
+      <p>StudyTrack &copy; 2026</p>
+    </footer>
+  </div>
+
+  <!-- JavaScript, redoslijed je bitan: data.js prvo jer ga app.js koristi -->
+  <!-- sql.js = SQLite u pregledniku preko WebAssembly-ja -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
