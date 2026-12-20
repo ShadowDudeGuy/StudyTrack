@@ -48,6 +48,38 @@ function mapAuthUser(user) {
   };
 }
 
+function usernameToEmail(username) {
+  const clean = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
+  return `${clean}@studytrack.app`;
+}
+
+async function registerUser(username, email, password) {
+  username = username.trim();
+  const authEmail = usernameToEmail(username);
+  const { data, error } = await sbClient.auth.signUp({
+    email: authEmail,
+    password,
+    options: { data: { username, contact_email: email.trim() } },
+  });
+  if (error) return { ok: false, error: error.message };
+  currentUser = mapAuthUser(data.user);
+  sessionId = currentUser ? currentUser.id : null;
+  return { ok: true };
+}
+
+async function loginUser(username, password) {
+  const authEmail = username.includes("@") ? username.trim() : usernameToEmail(username);
+  const { data, error } = await sbClient.auth.signInWithPassword({
+    email: authEmail,
+    password,
+  });
+  if (error) return { ok: false, error: "Pogrešno korisničko ime ili lozinka." };
+  currentUser = mapAuthUser(data.user);
+  sessionId = currentUser ? currentUser.id : null;
+  return { ok: true };
+}
+
+
 async function initAuth() {
   const { data: { session } } = await sbClient.auth.getSession();
   currentUser = mapAuthUser(session?.user || null);
@@ -57,31 +89,6 @@ async function initAuth() {
 
 function getCurrentUser() {
   return currentUser;
-}
-
-async function registerUser(username, email, password) {
-  username = username.trim();
-  email = email.trim();
-  const { data, error } = await sbClient.auth.signUp({
-    email,
-    password,
-    options: { data: { username } },
-  });
-  if (error) return { ok: false, error: error.message };
-  currentUser = mapAuthUser(data.user);
-  sessionId = currentUser ? currentUser.id : null;
-  return { ok: true };
-}
-
-async function loginUser(email, password) {
-  const { data, error } = await sbClient.auth.signInWithPassword({
-    email: email.trim(),
-    password,
-  });
-  if (error) return { ok: false, error: "Pogrešan email ili lozinka." };
-  currentUser = mapAuthUser(data.user);
-  sessionId = currentUser ? currentUser.id : null;
-  return { ok: true };
 }
 
 async function logoutUser() {
