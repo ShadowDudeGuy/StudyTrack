@@ -15,8 +15,10 @@ const TIPS = [
 // šta je trenutno otvoreno i filtrirano
 let currentView = "dashboard";
 let taskFilter = "all";
-let subjectFilter = "all";
+let subjectFilter = "all"; // naziv predmeta ili "all"
 let searchQuery = "";
+let editingTask = null; // zadatak koji se trenutno uređuje
+let cachedTasks = []; // lokalna kopija zadataka da ekran reaguje odmah bez čekanja servera
 
 // ---------- pomoćne funkcije ----------
 
@@ -58,6 +60,26 @@ function bestStreak() {
 function subjectName(id) {
   const s = getSubjects().find((s) => s.id === id);
   return s ? s.name : "—";
+}
+
+// zadaci iz Supabasea čuvaju naziv predmeta u polju "subject", a stari imaju subjectId
+function taskSubject(task) {
+  return task.subject || subjectName(task.subjectId);
+}
+
+// mala poruka dole na sredini, nestane sama poslije 3 sekunde
+function toast(msg, type) {
+  let box = $("toasts");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "toasts";
+    document.body.append(box);
+  }
+  const el = document.createElement("div");
+  el.className = "toast" + (type ? " toast-" + type : "");
+  el.textContent = msg;
+  box.append(el);
+  setTimeout(() => el.remove(), 3000);
 }
 
 function makeButton(text, onClick, cls) { // pravi dugme, da ne pišem isto svaki put
@@ -145,7 +167,37 @@ function showView(name) { // pokaže jedan ekran a sakrije ostale
   }
 }
 
-// ---------- crtanje: svaka funkcija obriše staru listu i nacrta novu ----------
+// ---------- optimistično označavanje zadatka (odmah na ekranu, server u pozadini) ----------
+
+async function handleToggleTask(id) {
+  const task = cachedTasks.find((t) => t.id === id);
+  if (!task) return;
+
+  const oldDone = task.done;
+  task.done = !oldDone; // odmah mijenjamo stanje u memoriji
+  if (task.done) toast("Zadatak završen");
+  drawTasksUI(); // odmah crtamo bez čekanja mreže
+
+  try {
+    await toggleTask(id); // šaljemo promjenu na server u pozadini
+    cachedTasks = await getTasks(); // tiho uskladimo s bazom
+    drawTasksUI();
+  } catch (err) {
+    task.done = oldDone; // ako server padne, vraćamo staro stanje
+    drawTasksUI();
+    toast("Greška pri spremanju. Pokušaj ponovo.", "error");
+  }
+}
+
+function drawTasksUI() {
+  renderDashboard(cachedTasks);
+  renderTasks(cachedTasks);
+  renderStats(cachedTasks);
+  renderRight(cachedTasks);
+}
+
+// ---------- crtanje: svaka funkcija prvo dohvati podatke, pa tek onda obriše staru listu i nacrta novu ----------
+// (tako se zadaci ne dupliraju kad se update() pozove dva puta brzo)
 
 function renderUser() {
   const user = getCurrentUser();
@@ -165,14 +217,15 @@ function renderSubjects() {
     const li = document.createElement("li");
     li.append(
       makeButton(s.name, async () => { // klik na predmet = filtriraj zadatke po njemu
-        subjectFilter = String(s.id);
+        subjectFilter = s.name;
         showView("tasks");
-        await update();
+        drawTasksUI();
       }, "subject-link"),
       makeButton("×", async () => {
         if (!confirm("Obrisati predmet i sve njegove zadatke?")) return;
         await deleteSubject(s.id);
-        if (subjectFilter === String(s.id)) subjectFilter = "all";
+        if (subjectFilter === s.name) subjectFilter = "all";
+        toast("Predmet obrisan");
         await update();
       }, "icon-btn")
     );
@@ -192,13 +245,12 @@ function renderSubjects() {
   const filter = $("task-subject-filter"); // padajuća lista za filter
   filter.innerHTML = "";
   filter.add(new Option("Svi predmeti", "all"));
-  subs.forEach((s) => filter.add(new Option(s.name, s.id)));
+  subs.forEach((s) => filter.add(new Option(s.name, s.name)));
   filter.value = subjectFilter;
 }
 
-async function renderDashboard() {
+function renderDashboard(allTasks = cachedTasks) {
   const today = todayStr();
-  const allTasks = await getTasks();
   const allHabits = getHabits();
   const open = allTasks.filter((t) => !t.done);
 
@@ -216,8 +268,8 @@ async function renderDashboard() {
     .forEach((task) => {
       const li = makeItem(
         task.title,
-        subjectName(task.subjectId) + " · " + (task.deadline || "bez roka"),
-        [makeButton("Završi", async () => { await toggleTask(task.id); await update(); })],
+        taskSubject(task) + " · " + (task.deadline || "bez roka"),
+        [makeButton("Završi", () => handleToggleTask(task.id))],
         false
       );
       li.classList.add("prio-" + task.priority); // boja trake po prioritetu
@@ -230,25 +282,31 @@ async function renderDashboard() {
   allHabits.forEach((h) => todayHabits.append(habitItem(h, false)));
 }
 
-async function renderTasks() {
+function renderTasks(allTasks = cachedTasks) {
   const list = $("task-list");
-  list.innerHTML = "";
   const today = todayStr();
   const q = searchQuery.toLowerCase();
-  const allTasks = await getTasks();
 
+  list.innerHTML = "";
   allTasks
     .filter((t) => taskFilter === "all" || (taskFilter === "done") === t.done) // za "done" prolaze samo završeni, a za "open" samo nezavršeni
-    .filter((t) => subjectFilter === "all" || String(t.subjectId) === subjectFilter)
+    .filter((t) => subjectFilter === "all" || taskSubject(t) === subjectFilter)
     .filter((t) => t.title.toLowerCase().includes(q)) // pretraga iz gornje trake
     .sort((a, b) => (a.deadline || "").localeCompare(b.deadline || ""))
     .forEach((task) => {
       const li = makeItem(
         task.title,
-        subjectName(task.subjectId) + " · " + (task.deadline || "bez roka") + " · " + PRIORITY[task.priority],
+        taskSubject(task) + " · " + (task.deadline || "bez roka") + " · " + PRIORITY[task.priority],
         [
-          makeButton(task.done ? "Vrati" : "Završi", async () => { await toggleTask(task.id); await update(); }),
-          makeButton("Obriši", async () => { await deleteTask(task.id); await update(); }),
+          makeButton(task.done ? "Vrati" : "Završi", () => handleToggleTask(task.id)),
+          makeButton("Uredi", () => openEdit(task)),
+          makeButton("Obriši", async () => {
+            cachedTasks = cachedTasks.filter((t) => t.id !== task.id); // odmah skloni s ekrana
+            toast("Zadatak obrisan");
+            drawTasksUI();
+            await deleteTask(task.id);
+            await update();
+          }),
         ],
         task.done
       );
@@ -262,17 +320,24 @@ function habitItem(habit, withWeek) { // withWeek = true na stranici navika (s k
   const today = todayStr();
   const doneToday = habit.dates.includes(today);
   const buttons = [
-    makeButton(doneToday ? "Poništi" : "Danas", async () => {
+    makeButton(doneToday ? "Poništi" : "Danas", () => {
       toggleHabitDate(habit.id, today);
-      await update();
+      renderDashboard();
+      renderHabits();
+      renderStats();
+      renderRight();
     }),
   ];
   if (withWeek) {
     buttons.push(
-      makeButton("Obriši", async () => {
+      makeButton("Obriši", () => {
         if (!confirm("Obrisati naviku?")) return;
         deleteHabit(habit.id);
-        await update();
+        toast("Navika obrisana");
+        renderDashboard();
+        renderHabits();
+        renderStats();
+        renderRight();
       })
     );
   }
@@ -285,7 +350,13 @@ function habitItem(habit, withWeek) { // withWeek = true na stranici navika (s k
       const d = new Date();
       d.setDate(d.getDate() - i);
       const ds = formatDate(d);
-      const dot = makeButton("", async () => { toggleHabitDate(habit.id, ds); await update(); }, "dot");
+      const dot = makeButton("", () => {
+        toggleHabitDate(habit.id, ds);
+        renderDashboard();
+        renderHabits();
+        renderStats();
+        renderRight();
+      }, "dot");
       if (habit.dates.includes(ds)) dot.classList.add("on");
       dot.title = ds;
       week.append(dot);
@@ -304,8 +375,7 @@ function renderHabits() {
     .forEach((h) => list.append(habitItem(h, true)));
 }
 
-async function renderStats() {
-  const allTasks = await getTasks();
+function renderStats(allTasks = cachedTasks) {
   const allHabits = getHabits();
   const done = allTasks.filter((t) => t.done).length;
 
@@ -331,21 +401,20 @@ async function renderStats() {
   const list = $("subject-stats"); // završeni zadaci po predmetu
   list.innerHTML = "";
   getSubjects().forEach((s) => {
-    const own = allTasks.filter((t) => t.subjectId === s.id);
+    const own = allTasks.filter((t) => taskSubject(t) === s.name);
     const d = own.filter((t) => t.done).length;
     list.append(makeItem(s.name, d + " / " + own.length + " završeno", [], false));
   });
 }
 
-async function renderRight() {
+function renderRight(allTasks = cachedTasks) {
+  const today = todayStr();
   $("today-date").textContent = new Date().toLocaleDateString("bs-BA", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
-  const today = todayStr();
-  const allTasks = await getTasks();
   const openCount = allTasks.filter((t) => !t.done).length;
   const habitsLeft = getHabits().filter((h) => !h.dates.includes(today)).length;
   $("today-summary").textContent =
@@ -353,14 +422,52 @@ async function renderRight() {
 }
 
 async function update() { // osvježava sve, zovemo poslije svake promjene
-  renderUser();
-  renderSubjects();
-  await renderDashboard();
-  await renderTasks();
-  renderHabits();
-  await renderStats();
-  await renderRight();
+  const list = $("task-list");
+  if (!cachedTasks.length) list.classList.add("loading");
+  try {
+    renderUser();
+    renderSubjects();
+    renderHabits();
+    cachedTasks = await getTasks();
+    drawTasksUI();
+  } catch (err) {
+    toast("Ne mogu dohvatiti podatke. Provjeri internet.", "error");
+  } finally {
+    list.classList.remove("loading");
+  }
 }
+
+// ---------- uređivanje zadatka ----------
+
+function openEdit(task) {
+  editingTask = task;
+  $("edit-title").value = task.title;
+  $("edit-deadline").value = task.deadline || "";
+  $("edit-priority").value = task.priority;
+  const select = $("edit-subject");
+  select.innerHTML = "";
+  getSubjects().forEach((s) => select.add(new Option(s.name, s.id)));
+  const current = getSubjects().find((s) => s.name === taskSubject(task));
+  if (current) select.value = current.id; // unaprijed izaberi trenutni predmet
+  $("edit-dialog").showModal(); // showModal otvara prozorčić preko stranice
+}
+
+$("edit-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const picked = $("edit-subject").selectedOptions[0];
+  await updateTask(
+    editingTask.id,
+    $("edit-title").value.trim(),
+    picked ? picked.text : taskSubject(editingTask), // ako nema predmeta, ostaje stari
+    $("edit-deadline").value,
+    $("edit-priority").value
+  );
+  $("edit-dialog").close();
+  toast("Zadatak izmijenjen");
+  await update();
+});
+
+$("edit-cancel").addEventListener("click", () => $("edit-dialog").close());
 
 // ---------- događaji: šta se desi kad korisnik klikne ----------
 
@@ -399,24 +506,24 @@ document.addEventListener("click", (e) => { // jedan slušač za sva dugmad s da
   if (btn && !btn.disabled) showView(btn.dataset.view);
 });
 
-$("search-input").addEventListener("input", async (e) => { // radi dok kucaš
+$("search-input").addEventListener("input", (e) => { // radi dok kucaš, sad bez čekanja servera
   searchQuery = e.target.value;
   if (searchQuery && currentView !== "tasks" && currentView !== "habits") showView("tasks");
-  await renderTasks();
+  renderTasks();
   renderHabits();
 });
 
 document.querySelectorAll(".filter-btn").forEach((btn) => {
-  btn.addEventListener("click", async () => {
+  btn.addEventListener("click", () => {
     taskFilter = btn.dataset.filter;
     document.querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b === btn)); // aktivan samo kliknuti
-    await renderTasks();
+    renderTasks();
   });
 });
 
-$("task-subject-filter").addEventListener("change", async (e) => {
+$("task-subject-filter").addEventListener("change", (e) => {
   subjectFilter = e.target.value;
-  await renderTasks();
+  renderTasks();
 });
 
 $("subject-form").addEventListener("submit", async (e) => {
@@ -435,6 +542,7 @@ $("task-form").addEventListener("submit", async (e) => {
     $("task-priority").value
   );
   e.target.reset();
+  toast("Zadatak dodan");
   await update();
 });
 
@@ -442,29 +550,35 @@ $("habit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   addHabit($("habit-name").value.trim());
   e.target.reset();
+  toast("Navika dodana");
   await update();
 });
 
 $("profile-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = updateProfile($("settings-username").value, $("settings-email").value);
-  if (!r.ok) return alert(r.error);
+  if (!r.ok) return toast(r.error, "error");
   await update();
-  alert("Spremljeno.");
+  toast("Spremljeno");
 });
 
 $("password-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const r = changePassword($("old-password").value, $("new-password").value);
-  if (!r.ok) return alert(r.error);
+  if (!r.ok) return toast(r.error, "error");
   e.target.reset();
-  alert("Lozinka je promijenjena.");
+  toast("Lozinka je promijenjena");
 });
 
 $("delete-account-btn").addEventListener("click", async () => {
   if (!confirm("Sigurno želiš obrisati račun? Ovo se ne može vratiti.")) return;
   await deleteAccount();
   showAuth();
+});
+
+// svaka neuhvaćena greška (npr. server ne odgovara) postaje poruka umjesto tihog kvara
+window.addEventListener("unhandledrejection", (e) => {
+  toast("Greška: " + (e.reason && e.reason.message ? e.reason.message : "pokušaj ponovo"), "error");
 });
 
 // ---------- pokretanje ----------

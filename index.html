@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- da stranica radi na mobitelu -->
   <title>StudyTrack</title>
   <link rel="stylesheet" href="css/style.css"> <!-- veza na CSS -->
+  <link rel="stylesheet" href="css/ai.css">
+  <link rel="stylesheet" href="css/extra.css">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 </head>
 <body>
 
@@ -46,7 +49,8 @@
 
     <!-- gornja traka -->
     <header id="topbar">
-      <button id="menu-toggle" aria-label="Meni">&#9776;</button> <!-- hamburger meni, samo na mobitelu -->
+      <button id="menu-toggle" aria-label="Meni">&#9776;</button> <!-- samo na mobitelu -->
+      <img src="assets/logo.svg" alt="" width="28" height="28">
       <span id="topbar-logo">StudyTrack</span>
       <input type="search" id="search-input" placeholder="Pretraži zadatke i navike...">
       <div id="user-menu">
@@ -234,6 +238,24 @@
 
     </div>
 
+    <dialog id="edit-dialog">
+      <form id="edit-form">
+        <h3>Uredi zadatak</h3>
+        <input type="text" id="edit-title" required>
+        <select id="edit-subject"></select>
+        <input type="date" id="edit-deadline" required>
+        <select id="edit-priority">
+          <option value="low">Nizak prioritet</option>
+          <option value="medium">Srednji prioritet</option>
+          <option value="high">Visok prioritet</option>
+        </select>
+        <div class="dialog-actions">
+          <button type="button" id="edit-cancel">Odustani</button>
+          <button type="submit" id="edit-save">Spremi</button>
+        </div>
+      </form>
+    </dialog>
+
     <footer id="footer">
       <p>StudyTrack &copy; 2026</p>
     </footer>
@@ -244,5 +266,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
   <script src="js/data.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/ai-plan.js"></script>
+  <script src="js/extra.js"></script>
 </body>
 </html>

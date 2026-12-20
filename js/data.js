@@ -4,7 +4,7 @@
 // ---------- SQLite baza ----------
 
 let db = null; // ovdje čuvamo otvorenu SQLite bazu, da je ne otvaramo više puta
-const DB_KEY = "studytrack-db"; // naziv pod kojim čuvamo cijelu SQLite bazu u localStorage-u
+const DB_KEY = "studytrack-db"; // naziv pod kojim čuvamo cijelu SQLite bazu u localStorage
 
 // početni zadaci koje ubacujemo samo prvi put kad nema sačuvane baze
 const SEED_TASKS = [
@@ -32,6 +32,19 @@ async function fetchFromSupabase(table, query = "select=*") {
   }
 
   return await res.json(); // vraća niz redova iz tabele na serveru
+}
+
+// briše zadatke koji odgovaraju filteru, npr. "owner=eq.123"
+async function deleteTasksWhere(filter) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks?${filter}`, {
+    method: "DELETE",
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+    },
+  });
+
+  if (!res.ok) throw new Error("Greška pri brisanju zadataka: " + res.status);
 }
 
 // pretvara bazu iz memorije u niz bajtova i sprema je u localStorage da preživi osvježavanje stranice
@@ -185,11 +198,11 @@ function changePassword(oldPassword, newPassword) {
   return { ok: true };
 }
 
-async function deleteAccount() { // filter zadrži samo one koji NISU njegovi, tako brišemo sve njegovo
+async function deleteAccount() { // prvo brišemo zadatke sa servera (treba nam sessionId), pa sve ostalo njegovo
+  await deleteTasksWhere("owner=eq." + sessionId);
   users = users.filter((u) => u.id !== sessionId);
   subjects = subjects.filter((s) => s.userId !== sessionId);
   habits = habits.filter((h) => h.userId !== sessionId);
-  await runSQL("DELETE FROM tasks WHERE userId = ?", [sessionId]); // brišemo zadatke korisnika iz SQL baze
   logoutUser();
 }
 
@@ -207,16 +220,20 @@ function addSubject(name) {
 }
 
 async function deleteSubject(id) {
+  const sub = subjects.find((s) => s.id === id);
+  if (sub) { // zadaci čuvaju naziv predmeta, pa brišemo po nazivu. encodeURIComponent pravi naziv sigurnim za adresu
+    await deleteTasksWhere("owner=eq." + sessionId + "&subject=eq." + encodeURIComponent(sub.name));
+  }
   subjects = subjects.filter((s) => s.id !== id);
-  await runSQL("DELETE FROM tasks WHERE subjectId = ?", [id]); // brišemo i zadatke tog predmeta iz SQL baze
   saveData();
 }
 
 // ---------- zadaci (Supabase) ----------
 
 async function getTasks() {
-  // dohvaća sve objavljene zadatke direktno sa Supabase servera
-  return await fetchFromSupabase("tasks", "select=*&order=id.asc");
+  if (!sessionId) return [];
+  // dohvaća samo zadatke ulogovanog korisnika (owner = njegov id)
+  return await fetchFromSupabase("tasks", `select=*&owner=eq.${sessionId}&order=id.asc`);
 }
 
 async function addTask(title, subjectId, deadline, priority) {
@@ -238,6 +255,7 @@ async function addTask(title, subjectId, deadline, priority) {
       deadline: deadline || todayStr(),
       priority,
       done: false,
+      owner: sessionId, // čiji je zadatak
       published: true, // stavljamo true da ga SELECT politika odmah prikaže
     }),
   });
@@ -247,12 +265,26 @@ async function addTask(title, subjectId, deadline, priority) {
   return rows[0];
 }
 
+async function updateTask(id, title, subject, deadline, priority) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${id}&owner=eq.${sessionId}`, {
+    method: "PATCH", // PATCH mijenja samo navedena polja
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ title, subject, deadline, priority }),
+  });
+
+  if (!res.ok) throw new Error("Greška pri izmjeni zadatka: " + res.status);
+}
+
 async function toggleTask(id) {
   // prvo pročitamo trenutno stanje zadatka sa servera da znamo da li je true ili false
-  const rows = await fetchFromSupabase("tasks", `id=eq.${id}&select=done`);
+  const rows = await fetchFromSupabase("tasks", `id=eq.${id}&owner=eq.${sessionId}&select=done`);
   if (!rows.length) return;
 
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${id}`, {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${id}&owner=eq.${sessionId}`, {
     method: "PATCH",
     headers: {
       apikey: SUPABASE_KEY,
@@ -266,15 +298,7 @@ async function toggleTask(id) {
 }
 
 async function deleteTask(id) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${id}`, {
-    method: "DELETE",
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-    },
-  });
-
-  if (!res.ok) throw new Error("Greška pri brisanju zadatka: " + res.status);
+  await deleteTasksWhere(`id=eq.${id}&owner=eq.${sessionId}`);
 }
 
 // ---------- navike ----------

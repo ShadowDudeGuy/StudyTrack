@@ -670,6 +670,8 @@ li.overdue .item-meta { /* klasu overdue dodaje JS kad je rok prošao */
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .topbar img { vertical-align: middle; margin-right: 8px; }
+  
   #user-name {
     display: none;
   }
