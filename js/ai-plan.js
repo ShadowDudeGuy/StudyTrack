@@ -1,5 +1,5 @@
 // ai-plan.js = AI predloži zadatke, a ti odobriš prije nego se dodaju
-// koristi stvari iz ai.js (GEMINI_KEY, aiSystemPrompt, aiAdd...) pa mora biti učitan poslije njega
+// koristi stvari iz ai.js (AI_URL, aiSystemPrompt, aiAdd...) pa mora biti učitan poslije njega
 
 const planBtn = document.createElement("button");
 planBtn.type = "button";
@@ -9,7 +9,6 @@ $ai("ai-quick").append(planBtn);
 
 // AI je tekstualni model, pa mu u pitanju tačno opišemo JSON oblik koji tražimo
 async function aiAskPlan() {
-  if (!GEMINI_KEY) throw new Error("nokey");
   const subjects = getSubjects().map((s) => s.name).join(", ") || "nema";
   const ask =
     "Predloži do 6 NOVIH zadataka za narednih 7 dana, koji ne ponavljaju postojeće. " +
@@ -20,11 +19,14 @@ async function aiAskPlan() {
 
   const res = await fetch(AI_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_KEY,
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: await aiSystemPrompt() }] },
       contents: [...aiHistory.slice(-6), { role: "user", parts: [{ text: ask }] }],
-      generationConfig: { responseMimeType: "application/json", maxOutputTokens: 800 }, // traži da odgovor bude JSON
+      generationConfig: { responseMimeType: "application/json", maxOutputTokens: 2048 }, // traži da odgovor bude JSON
     }),
   });
   if (!res.ok) throw new Error(String(res.status));
@@ -35,7 +37,7 @@ async function aiAskPlan() {
     .map((p) => p.text)
     .join("");
   try {
-    return cleanProposal(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim())); // skida ``` ako ga AI doda
+    return cleanProposal(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```\$/g, "").trim())); // skida ``` ako ga AI doda
   } catch (err) {
     throw new Error("badplan");
   }
