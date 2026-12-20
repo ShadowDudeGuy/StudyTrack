@@ -99,20 +99,21 @@ async function aiSystemPrompt() {
 }
 
 async function aiAsk(text) {
-  const system = await aiSystemPrompt();
-  aiHistory.push({ role: "user", parts: [{ text }] });
-  const res = await fetch(AI_URL, {
+    const system = await aiSystemPrompt();
+    aiHistory.push({ role: "user", parts: [{ text }] });
+    const res = await fetch(AI_URL, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
-      "Authorization": "Bearer " + SUPABASE_KEY,
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_KEY,
     },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: aiHistory.slice(-7), // zadnjih 7 poruka, počinje s korisnikovom. manje poruka = manje tokena
-      generationConfig: { maxOutputTokens: 800 },
+        systemInstruction: { parts: [{ text: system }] },
+        contents: aiHistory.slice(-7),
+        generationConfig: { maxOutputTokens: 2048 },
     }),
-  });
+});
+
   if (!res.ok) {
     aiHistory.pop();
     throw new Error(String(res.status));
@@ -133,12 +134,14 @@ async function aiAsk(text) {
 
 function aiErrorText(err) {
   const code = Number(err.message);
-  if ([400, 401, 403].includes(code)) return "Server je odbio zahtjev. Provjeri GEMINI_API_KEY u Supabase Secrets.";
-  if (code === 404) return "Edge funkcija 'gemini-chat' nije pronađena na Supabaseu.";
+  if ([400, 401, 403].includes(code)) return "Server je odbio zahtjev (" + code + "). Provjeri GEMINI_API_KEY.";
+  if (code === 404) return "Model ili funkcija nisu pronađeni (404).";
   if (code === 429) return "Previše zahtjeva, pokušaj za minutu.";
+  if (err.message === "empty") return "AI je vratio prazan odgovor (provjeri model ili maxOutputTokens).";
   if (code) return "Greška " + code + ". Pokušaj ponovo.";
-  return "Nema odgovora. Provjeri internet i pokušaj ponovo.";
+  return "Greška: " + err.message;
 }
+
 
 function aiAdd(role, text) { // dodaje poruku u panel. textContent a ne innerHTML, da odgovor ne može ubaciti kod
   const el = document.createElement("div");
